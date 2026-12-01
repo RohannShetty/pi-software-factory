@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -48,6 +48,21 @@ test("summary and next action describe the gate", () => {
   advance(state, "RED_TEST", "red");
   state.spec.testCommand = "npm test";
   assert.match(summary(state), /npm test/);
+});
+
+test("detects a tampered state file", () => {
+  const cwd = temp();
+  try {
+    const state = writeState(cwd, createState("cart bug"));
+    const path = join(cwd, ".factory", "state.json");
+    const raw = readFileSync(path, "utf8");
+    writeFileSync(path, raw.replace(`"stage": "${state.stage}"`, `"stage": "DONE"`));
+    const loaded = readState(cwd);
+    assert.equal(loaded.tampered, true);
+    assert.match(nextAction(loaded), /integrity check/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });
 
 test("reset backs up the current state", () => {

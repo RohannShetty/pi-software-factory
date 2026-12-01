@@ -96,7 +96,10 @@ review/retro files live under `.factory/`.
 ## Limitations in v0.1
 
 - The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
-  write files; read the diff before approving.
+  write source files; read the diff before approving. `.factory/state.json` is
+  the exception: direct writes are blocked and the file is HMAC-signed.
 - The reviewer is a separate agent run, not an automatic child process. The
   harness requires the review artifact but does not spawn the reviewer itself.
 - Jev gates are advisory when no key is configured.
+- `/factory fix` needs an interactive or RPC session. Print mode exits before a
+  follow-up turn can start.

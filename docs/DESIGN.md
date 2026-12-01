@@ -55,7 +55,9 @@ Pi process
 ```
 
 State is written atomically to `<repo>/.factory/state.json`. Evidence logs,
-review, and retro live beside it.
+review, and retro live beside it. Every state write is signed with an HMAC key
+stored outside the repo (`~/.pi/agent/factory/secret`). A hand-edited or truncated
+state file fails verification and blocks all transitions until `/factory reset`.
 
 ## Stage machine
 
@@ -70,9 +72,15 @@ review, and retro live beside it.
 | `RETRO` | `.factory/*` only | `.factory/retro.md` exists |
 | `DONE` | none | new ticket required |
 
+`.factory/state.json` is never writable by `edit`, `write`, or `bash`. The
+`factory_state` tool is the only writer. The file carries an HMAC signature; a
+direct edit fails verification.
+
 Illegal transitions throw. The `tool_call` hook blocks `edit` and `write` that
-violate the current stage. Shell writes are not fully mediated in v0.1; this is
-documented as a known limitation.
+violate the current stage, and blocks `bash` commands that touch
+`.factory/state.json`. Other shell writes are not fully mediated in v0.1; a
+determined agent could still edit source through `bash` during RED_TEST. This is
+documented as a known limitation and is the first v0.2 hardening item.
 
 ## Why Jev
 
@@ -134,6 +142,8 @@ a human.
 | Failure | Behaviour |
 |---|---|
 | Agent writes source during RED_TEST | `edit`/`write` blocked with a reason |
+| Agent writes `.factory/state.json` directly | `edit`/`write` and `bash` blocked; HMAC check rejects any edit that gets through |
+| Agent forges a DONE state | Signature fails; all transitions blocked until reset |
 | Test passes before the fix | `run_test` rejects it; stage stays RED_TEST |
 | Agent deletes the test to go green | Review gate should catch it; v0.2 adds a diff check |
 | Jev down or unconfigured | Gate records `skipped`; deterministic checks still apply |
@@ -142,20 +152,25 @@ a human.
 
 ## Acceptance criteria for v0.1
 
-1. `npm test` passes 17+ unit tests.
-2. The extension loads through Pi's jiti loader and registers command, tool, and
-   hooks.
+1. `npm test` passes 27 unit and integration tests.
+2. The extension loads through Pi's jiti loader and registers the command, tool,
+   input handler, and hooks.
 3. A full loop on the sandbox bug reaches DONE using only the tool, with no LLM.
 4. A live Jev call from the TypeSafe profile returns a typed answer.
-5. The sandbox's own tests fail before the fix and pass after it.
-6. The package manifest lists the extension, prompts, and 20 skills, and every
+5. A live Pi RPC run on the sandbox reached DONE with 7 `factory_state` calls, a
+   signed state file, and the full stage history, using
+   `opencode-go/deepseek-v4.1-flash`.
+6. The sandbox's own tests fail before the fix and pass after it.
+7. The package manifest lists the extension, prompts, and 20 skills, and every
    vendored skill is unmodified.
 
 ## v0.2 candidates
 
 - Hard cap on fix attempts and escalation.
 - `git diff` guard: reject test deletions, skips, and weakened assertions.
-- `code-review` subagent invocation from the extension.
+- Make the review stage wait for synchronous subagent results; a live run
+  stopped at REVIEW after launching a subagent, which is correct gating but a
+  poor stopping point.
 - Parallel lanes in separate git worktrees.
 - A PR task and a GitHub Actions trigger.
 - Cost and token rollup per run.

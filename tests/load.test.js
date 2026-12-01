@@ -20,7 +20,7 @@ const { createJiti } = await import(
   pathToFileURL(join(hostRoot, "jiti", "lib", "jiti.mjs")).href
 );
 
-test("extension registers command, tool, and hooks", async () => {
+test("extension registers tool and hooks", async () => {
   const jiti = createJiti(import.meta.url, {
     interopDefault: true,
     alias: {
@@ -32,10 +32,9 @@ test("extension registers command, tool, and hooks", async () => {
   const extensionPath = join(process.cwd(), "extensions", "factory", "index.ts");
   const mod = await jiti.import(pathToFileURL(extensionPath).href);
 
-  const commands = {};
   const tools = {};
   const hooks = {};
-  const sent = [];
+  const commands = {};
 
   const pi = {
     registerCommand: (name, options) => {
@@ -47,19 +46,73 @@ test("extension registers command, tool, and hooks", async () => {
     on: (event, handler) => {
       hooks[event] = handler;
     },
-    sendUserMessage: (message) => sent.push(message),
+    sendUserMessage: () => {},
   };
 
   mod.default(pi);
 
   assert.ok(commands.factory, "factory command is registered");
   assert.ok(tools.factory_state, "factory_state tool is registered");
+  assert.ok(hooks.input, "input handler is registered");
   assert.ok(hooks.tool_call, "tool_call gate is registered");
   assert.ok(hooks.before_agent_start, "before_agent_start hook is registered");
   assert.match(tools.factory_state.description, /software-factory/i);
 });
 
-test("command handler starts a ticket and injects the kickoff", async () => {
+test("input handler starts a ticket and transforms the prompt", async () => {
+  const jiti = createJiti(import.meta.url, {
+    interopDefault: true,
+    alias: {
+      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
+      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
+    },
+  });
+  const mod = await jiti.import(
+    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
+  );
+
+  const hooks = {};
+  const pi = {
+    registerCommand: () => {},
+    registerTool: () => {},
+    on: (event, handler) => {
+      hooks[event] = handler;
+    },
+    sendUserMessage: () => {},
+  };
+  mod.default(pi);
+
+  const cwd = mkdtempSync(join(tmpdir(), "factory-cmd-"));
+  const ctx = {
+    cwd,
+    hasUI: false,
+    ui: {
+      notify: () => {},
+      setStatus: () => {},
+      setWidget: () => {},
+      confirm: async () => true,
+      input: async () => "",
+    },
+  };
+
+  try {
+    const result = await hooks.input(
+      { text: "/factory fix cart total ignores quantity", source: "interactive" },
+      ctx,
+    );
+    assert.equal(result.action, "transform");
+    const state = readState(cwd);
+    assert.equal(state.stage, "TRIAGE");
+    assert.equal(state.ticket.title, "cart total ignores quantity");
+    assert.match(result.text, /gated software-factory/);
+    assert.match(result.text, /diagnosing-bugs|tdd/);
+    assert.match(result.text, /Do not read, write, move, or delete \.factory\/state\.json/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("command handler sends the kickoff through sendUserMessage", async () => {
   const jiti = createJiti(import.meta.url, {
     interopDefault: true,
     alias: {
@@ -83,10 +136,11 @@ test("command handler starts a ticket and injects the kickoff", async () => {
   };
   mod.default(pi);
 
-  const cwd = mkdtempSync(join(tmpdir(), "factory-cmd-"));
+  const cwd = mkdtempSync(join(tmpdir(), "factory-cmd-send-"));
   const ctx = {
     cwd,
     hasUI: false,
+    isIdle: () => true,
     ui: {
       notify: () => {},
       setStatus: () => {},
@@ -98,12 +152,9 @@ test("command handler starts a ticket and injects the kickoff", async () => {
 
   try {
     await commands.factory.handler("fix cart total ignores quantity", ctx);
-    const state = readState(cwd);
-    assert.equal(state.stage, "TRIAGE");
-    assert.equal(state.ticket.title, "cart total ignores quantity");
     assert.equal(sent.length, 1);
     assert.match(sent[0], /gated software-factory/);
-    assert.match(sent[0], /diagnosing-bugs|tdd/);
+    assert.equal(readState(cwd).stage, "TRIAGE");
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -135,6 +186,7 @@ test("runs the full loop on the sandbox bug without an LLM", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "factory-e2e-"));
   const sandbox = join(process.cwd(), "..", "factory-sandbox");
   cpSync(sandbox, cwd, { recursive: true });
+  rmSync(join(cwd, ".factory"), { recursive: true, force: true });
   process.env.FACTORY_JEV_DISABLED = "1";
 
   const ctx = { cwd };

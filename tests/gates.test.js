@@ -21,6 +21,25 @@ test("blocks all edits when no ticket exists", () => {
   assert.match(verdict.reason, /No active factory ticket/);
 });
 
+test("blocks direct writes to the state file in every stage", () => {
+  for (const stage of ["FIX", "VERIFY", "REVIEW", "RETRO"]) {
+    const state = createState("cart bug");
+    state.stage = stage;
+    const verdict = checkEditAllowed(state, ".factory/state.json", process.cwd());
+    assert.equal(verdict.allow, false, stage);
+    assert.match(verdict.reason, /managed by the factory_state tool/);
+  }
+});
+
+test("blocks every edit when state is tampered", () => {
+  const state = createState("cart bug");
+  state.stage = "FIX";
+  state.tampered = true;
+  const verdict = checkEditAllowed(state, "src/cart.js", process.cwd());
+  assert.equal(verdict.allow, false);
+  assert.match(verdict.reason, /integrity check/);
+});
+
 test("blocks source and test edits during TRIAGE and SPEC", () => {
   const state = createState("cart bug");
   assert.equal(checkEditAllowed(state, "src/cart.js", process.cwd()).allow, false);

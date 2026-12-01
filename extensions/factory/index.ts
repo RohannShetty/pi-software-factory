@@ -2,7 +2,7 @@ import { exec } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { loadConfig } from "../../lib/config.js";
@@ -155,12 +155,12 @@ function parseFactoryArgs(args: string) {
   return { sub, rest, tail: rest.join(" ") };
 }
 
-async function startTicket(pi: ExtensionAPI, args: string, ctx: ExtensionCommandContext) {
+async function startTicket(args: string, ctx: ExtensionContext) {
   const cwd = ctx.cwd;
   let state = readState(cwd);
   if (state && state.stage !== "DONE") {
     ctx.ui.notify(`Factory already has ${state.ticket.id} at ${state.stage}. Use /factory reset first.`, "warning");
-    return;
+    return { ok: false };
   }
 
   let title = args.trim();
@@ -169,7 +169,7 @@ async function startTicket(pi: ExtensionAPI, args: string, ctx: ExtensionCommand
   }
   if (!title) {
     ctx.ui.notify("Usage: /factory fix <short description>", "error");
-    return;
+    return { ok: false };
   }
 
   state = createState(title);
@@ -177,83 +177,102 @@ async function startTicket(pi: ExtensionAPI, args: string, ctx: ExtensionCommand
   ctx.ui.setStatus("factory", `factory: ${state.stage}`);
   ctx.ui.notify(`Started ${state.ticket.id}: ${state.ticket.title}`, "info");
   ctx.ui.setWidget("factory", summary(state).split("\n"));
-  pi.sendUserMessage(buildKickoffPrompt(state, config));
+  return { ok: true, text: buildKickoffPrompt(state, config) };
+}
+
+async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
+  const args = String(text || "").replace(/^\/factory\s*/, "");
+  const { sub, tail } = parseFactoryArgs(args);
+
+  if (sub === "fix") {
+    const result = await startTicket(tail, ctx);
+    if (!result.ok) return { action: "handled" as const };
+    return { action: "transform" as const, text: result.text };
+  }
+
+  if (sub === "status") {
+    const state = readState(ctx.cwd);
+    const body = summary(state);
+    ctx.ui.setWidget("factory", body.split("\n"));
+    ctx.ui.notify(state ? `Factory: ${state.stage}` : "Factory: no active ticket", "info");
+    return { action: "handled" as const };
+  }
+
+  if (sub === "reset") {
+    const state = readState(ctx.cwd);
+    if (!state) {
+      ctx.ui.notify("No active factory ticket.", "info");
+      return { action: "handled" as const };
+    }
+    if (ctx.hasUI) {
+      const ok = await ctx.ui.confirm("Reset factory", `Abandon ${state.ticket.id} at ${state.stage}?`);
+      if (!ok) return { action: "handled" as const };
+    }
+    resetState(ctx.cwd);
+    ctx.ui.setStatus("factory", undefined);
+    ctx.ui.setWidget("factory", []);
+    ctx.ui.notify("Factory reset.", "info");
+    return { action: "handled" as const };
+  }
+
+  if (sub === "verify") {
+    const state = readState(ctx.cwd);
+    if (!state) {
+      ctx.ui.notify("No active factory ticket.", "error");
+      return { action: "handled" as const };
+    }
+    const ego = egoAvailable();
+    const lines = [
+      buildVerifyKickoff(state),
+      "",
+      ego.available
+        ? `ego-browser: available (${ego.command})`
+        : `ego-browser: ${ego.reason}`,
+    ];
+    ctx.ui.setWidget("factory", lines);
+    ctx.ui.notify(ego.available ? "Verification prompt ready." : ego.reason, ego.available ? "info" : "warning");
+    return { action: "transform" as const, text: lines.join("\n") };
+  }
+
+  const help = [
+    "/factory fix <description> — start a gated bug-fix loop",
+    "/factory status — show stage, evidence, next action",
+    "/factory verify — run test and browser verification",
+    "/factory reset — clear the current ticket",
+    "/factory help — this list",
+    "",
+    "Gates: SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE",
+  ];
+  ctx.ui.setWidget("factory", help);
+  ctx.ui.notify("Factory commands ready.", "info");
+  return { action: "handled" as const };
 }
 
 export default function factoryExtension(pi: ExtensionAPI) {
   pi.registerCommand("factory", {
     description: "Gated bug-fix loop: spec, failing test, fix, verify, review, retro",
     getArgumentCompletions: (prefix) => {
-      const subcommands = ["fix", "status", "reset", "help"];
+      const subcommands = ["fix", "status", "reset", "help", "verify"];
       return subcommands
         .filter((item) => item.startsWith(prefix.trim()))
         .map((item) => ({ value: item, label: item }));
     },
     handler: async (args, ctx) => {
-      const { sub, tail } = parseFactoryArgs(args);
-
-      if (sub === "fix") {
-        await startTicket(pi, tail, ctx);
-        return;
+      const result = await handleFactoryCommand(`/factory ${args}`, ctx);
+      if (result.action !== "transform") return;
+      if (ctx.isIdle()) {
+        pi.sendUserMessage(result.text);
+      } else {
+        pi.sendUserMessage(result.text, { deliverAs: "followUp" });
       }
-
-      if (sub === "status") {
-        const state = readState(ctx.cwd);
-        const body = summary(state);
-        ctx.ui.setWidget("factory", body.split("\n"));
-        ctx.ui.notify(state ? `Factory: ${state.stage}` : "Factory: no active ticket", "info");
-        return;
-      }
-
-      if (sub === "reset") {
-        const state = readState(ctx.cwd);
-        if (!state) {
-          ctx.ui.notify("No active factory ticket.", "info");
-          return;
-        }
-        if (ctx.hasUI) {
-          const ok = await ctx.ui.confirm("Reset factory", `Abandon ${state.ticket.id} at ${state.stage}?`);
-          if (!ok) return;
-        }
-        resetState(ctx.cwd);
-        ctx.ui.setStatus("factory", undefined);
-        ctx.ui.setWidget("factory", []);
-        ctx.ui.notify("Factory reset.", "info");
-        return;
-      }
-
-      if (sub === "verify") {
-        const state = readState(ctx.cwd);
-        if (!state) {
-          ctx.ui.notify("No active factory ticket.", "error");
-          return;
-        }
-        const ego = egoAvailable();
-        const lines = [
-          buildVerifyKickoff(state),
-          "",
-          ego.available
-            ? `ego-browser: available (${ego.command})`
-            : `ego-browser: ${ego.reason}`,
-        ];
-        ctx.ui.setWidget("factory", lines);
-        ctx.ui.notify(ego.available ? "Verification prompt ready." : ego.reason, ego.available ? "info" : "warning");
-        pi.sendUserMessage(lines.join("\n"));
-        return;
-      }
-
-      const help = [
-        "/factory fix <description> — start a gated bug-fix loop",
-        "/factory status — show stage, evidence, next action",
-        "/factory verify — run test and browser verification",
-        "/factory reset — clear the current ticket",
-        "/factory help — this list",
-        "",
-        "Gates: SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE",
-      ];
-      ctx.ui.setWidget("factory", help);
-      ctx.ui.notify("Factory commands ready.", "info");
     },
+  });
+
+  pi.on("input", async (event, ctx) => {
+    if (event.source === "extension") return;
+    const text = String(event.text || "").trim();
+    if (!/^\/factory(\s|$)/.test(text)) return;
+    return handleFactoryCommand(text, ctx);
   });
 
   pi.registerTool({
@@ -314,6 +333,9 @@ export default function factoryExtension(pi: ExtensionAPI) {
       }
 
       if (!state) return text("No active ticket. Run /factory fix <description> first.");
+      if (state.tampered) {
+        return text("Factory state failed its integrity check. Run /factory reset, then start again.");
+      }
 
       if (params.action === "set_spec") {
         if (state.stage !== "TRIAGE" && state.stage !== "SPEC") {
@@ -486,6 +508,17 @@ export default function factoryExtension(pi: ExtensionAPI) {
   });
 
   pi.on("tool_call", async (event, ctx) => {
+    if (isToolCallEventType("bash", event)) {
+      const command = String((event.input as any)?.command || "");
+      if (/\.factory[\\/]state\.json/i.test(command)) {
+        return {
+          block: true,
+          reason:
+            "Factory gate: .factory/state.json is managed by the factory_state tool. Do not read, write, move, or delete it with bash.",
+        };
+      }
+      return;
+    }
     if (!isToolCallEventType("edit", event) && !isToolCallEventType("write", event)) return;
     const input = event.input as any;
     const filePath = input?.path ?? input?.file_path ?? input?.filePath;

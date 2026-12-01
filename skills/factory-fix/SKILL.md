@@ -36,7 +36,7 @@ Use the vendored upstream skills rather than reinventing their procedures:
 7. **Verify.**
    - UI change: use the `factory-verify` skill, drive the app with `ego-browser`, capture a screenshot, then call `factory_state` with `action: "record_browser"`.
    - Non-UI change: call `factory_state` with `action: "record_verify"`.
-8. **Review.** Run the `code-review` skill against the fixed point, with the acceptance criteria as the spec. Save the findings to `.factory/review.md`, then call `factory_state` with `action: "record_review"`.
+8. **Review.** Run the `code-review` skill synchronously, with the acceptance criteria as the spec. Do not leave async subagents running. Save the combined findings to `.factory/review.md`, then call `factory_state` with `action: "record_review"`.
 9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with:
    - root cause
    - why the existing tests missed it
@@ -46,6 +46,7 @@ Use the vendored upstream skills rather than reinventing their procedures:
 ## Rules
 
 - If a gate blocks you, report the exact reason. Do not look for a bypass.
+- `.factory/state.json` belongs to the `factory_state` tool. Never read, write, move, or delete it with bash or file tools. Direct writes are blocked and invalidate the run.
 - Do not mark done because code compiles. Evidence is a command exit code or a browser screenshot.
 - Keep the diff small. One bug, one fix, one test.
 - If the test is flaky, fix the test or the environment before claiming green.
