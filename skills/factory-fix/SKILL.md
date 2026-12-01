@@ -27,7 +27,9 @@ Use the vendored upstream skills rather than reinventing their procedures:
 2. **Set the spec.** Call `factory_state` with:
    - `action: "set_spec"`
    - `acceptance`: 2–5 concrete, checkable statements
-   - `testCommand`: the exact command a human would run
+   - `testCommand`: the **smallest** command that proves this change, not the full suite
+   - `verifyCommand`: the full suite, if it is different
+   - `timeoutMs`: only when the suite needs more than 5 minutes (5,000–1,800,000)
    - `ui: true` only if the change is visible in a browser
 3. **Write the red test.** Follow `tdd`: test at a public seam, use an independent expected value, and do not mock internals. Only test files are writable in RED_TEST.
 4. **Prove red.** Call `factory_state` with `action: "run_test"`. A passing test is rejected; fix the test until it fails for the right reason.

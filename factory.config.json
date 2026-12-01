@@ -20,7 +20,7 @@
     "requireForUiChanges": true
   },
   "limits": {
-    "testTimeoutMs": 120000,
+    "testTimeoutMs": 300000,
     "maxFixAttempts": 3
   }
 }

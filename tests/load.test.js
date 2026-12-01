@@ -220,8 +220,10 @@ hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
       acceptance: ["lineTotal multiplies price by quantity", "cartTotal sums line totals to 10"],
       testCommand: "npm test",
       verifyCommand: "npm test",
+      timeoutMs: 60000,
       ui: false,
     });
+    assert.equal(readState(cwd).spec.timeoutMs, 60000);
 
     const red = await invoke({ action: "run_test" });
     assert.match(red.content[0].text, /Red test recorded/);

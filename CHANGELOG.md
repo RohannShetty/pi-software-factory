@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.4] - 2026-12-01
+
+- `set_spec` and `run_test` accept `timeoutMs` (5s–30min), and the ticket
+  timeout is stored in state. The full DocHarvest suite at 222s is no longer
+  killed by the old 120s default.
+- Default `limits.testTimeoutMs` raised from 120s to 300s.
+- `testCommand` is now documented as the fast targeted test; `verifyCommand` is
+  the full suite.
+- `/factory init` tells the agent to use a targeted docs test plus the full suite
+  as verification.
+
 ## [0.3.3] - 2026-12-01
 
 - `/factory init` now starts a real grilling session and fills the docs; it no

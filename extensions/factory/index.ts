@@ -650,6 +650,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
       acceptance: Type.Optional(Type.Array(Type.String())),
       testCommand: Type.Optional(Type.String()),
       verifyCommand: Type.Optional(Type.String()),
+      timeoutMs: Type.Optional(Type.Number()),
       ui: Type.Optional(Type.Boolean()),
       url: Type.Optional(Type.String()),
       screenshot: Type.Optional(Type.String()),
@@ -696,6 +697,13 @@ export default function factoryExtension(pi: ExtensionAPI) {
         state.spec.acceptance = acceptance;
         state.spec.testCommand = params.testCommand;
         state.spec.verifyCommand = params.verifyCommand || params.testCommand;
+        if (params.timeoutMs !== undefined) {
+          const timeout = Number(params.timeoutMs);
+          if (!Number.isFinite(timeout) || timeout < 5000 || timeout > 1800000) {
+            return text("timeoutMs must be between 5000 and 1800000 (5 seconds to 30 minutes).");
+          }
+          state.spec.timeoutMs = timeout;
+        }
         state.spec.ui = Boolean(params.ui);
         if (state.stage === "TRIAGE") advance(state, "SPEC", "Acceptance criteria recorded");
         advance(state, "RED_TEST", "Ready for a failing test");
@@ -711,7 +719,11 @@ export default function factoryExtension(pi: ExtensionAPI) {
         if (!command) return text("No testCommand recorded. Call set_spec first.");
 
         const config = loadConfigFor(cwd);
-        const result = await runShell(command, cwd, config.limits?.testTimeoutMs || 120000);
+        const timeoutMs =
+          Number(params.timeoutMs) > 0
+            ? Number(params.timeoutMs)
+            : state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
+        const result = await runShell(command, cwd, timeoutMs);
         const log = saveLog(cwd, state.stage.toLowerCase(), command, result);
         const evidence = {
           command,
@@ -785,7 +797,8 @@ export default function factoryExtension(pi: ExtensionAPI) {
 
         let verifyResult = null;
         if (state.spec.verifyCommand) {
-          const result = await runShell(state.spec.verifyCommand, cwd, config.limits?.testTimeoutMs || 120000);
+          const verifyTimeout = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
+          const result = await runShell(state.spec.verifyCommand, cwd, verifyTimeout);
           const log = saveLog(cwd, "verify", state.spec.verifyCommand, result);
           verifyResult = {
             command: state.spec.verifyCommand,

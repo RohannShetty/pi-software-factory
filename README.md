@@ -19,13 +19,13 @@ for UI changes, browser evidence.
 Git, pinned:
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.3.3
+pi install git:github.com/RohannShetty/pi-software-factory@v0.3.4
 ```
 
 npm:
 
 ```bash
-pi install npm:pi-software-factory-gated@0.3.3
+pi install npm:pi-software-factory-gated@0.3.4
 ```
 
 Local checkout:

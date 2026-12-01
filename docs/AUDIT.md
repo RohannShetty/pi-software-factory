@@ -37,6 +37,7 @@ has no published update channel yet.
 | 21 | High | `pi-software-factory` on npm is owned by another publisher; publish returned 404. | Fixed: npm name is `pi-software-factory-gated`; GitHub release works. |
 | 22 | High | `/factory init` wrote empty templates and stopped; no interview, no glossary update. | Fixed: it now starts a grilling session and fills the docs. |
 | 23 | High | Test-command detection only read npm `scripts.test`; Python/uv repos got `(not detected)`. | Fixed: uv/pytest, Go, Rust, Deno, Composer, Makefile detection. |
+| 24 | High | A 222s full suite was killed by the old 120s timeout, so `run_test` falsely reported failure and the init ticket stuck at FIX. | Fixed: default 300s, per-ticket `timeoutMs`, fast `testCommand` vs full `verifyCommand`. |
 
 ## Open risks
 
