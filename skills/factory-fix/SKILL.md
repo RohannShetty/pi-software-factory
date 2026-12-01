@@ -1,0 +1,52 @@
+---
+name: factory-fix
+description: Run one gated bug fix in a repo using the software-factory loop. Use when /factory fix starts a ticket or when the user asks to fix one bug with proof.
+---
+
+# Factory Fix
+
+You are inside a gated loop. The `factory_state` tool owns the state. Do not skip stages and do not edit source early.
+
+## Stage order
+
+```
+TRIAGE -> SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE
+```
+
+## Procedure
+
+Use the vendored upstream skills rather than reinventing their procedures:
+
+- `diagnosing-bugs` to reproduce before changing code.
+- `tdd` for the red-green cycle and test quality rules.
+- `code-review` for the REVIEW stage.
+- `retro` for the RETRO stage.
+- `software-factory` for the canonical vocabulary (task, trigger, run, runner, ticket tracker, git host, orchestrator).
+
+1. **Read the repo first.** Find the failing behavior, the test runner, and the closest existing test. Do not edit source. Use `diagnosing-bugs` if the cause is not obvious.
+2. **Set the spec.** Call `factory_state` with:
+   - `action: "set_spec"`
+   - `acceptance`: 2–5 concrete, checkable statements
+   - `testCommand`: the exact command a human would run
+   - `ui: true` only if the change is visible in a browser
+3. **Write the red test.** Follow `tdd`: test at a public seam, use an independent expected value, and do not mock internals. Only test files are writable in RED_TEST.
+4. **Prove red.** Call `factory_state` with `action: "run_test"`. A passing test is rejected; fix the test until it fails for the right reason.
+5. **Fix the source.** Make the smallest change that satisfies the spec. Never weaken, skip, or delete the test.
+6. **Prove green.** Call `factory_state` with `action: "run_test"` until it exits 0. That moves the ticket to VERIFY.
+7. **Verify.**
+   - UI change: use the `factory-verify` skill, drive the app with `ego-browser`, capture a screenshot, then call `factory_state` with `action: "record_browser"`.
+   - Non-UI change: call `factory_state` with `action: "record_verify"`.
+8. **Review.** Run the `code-review` skill against the fixed point, with the acceptance criteria as the spec. Save the findings to `.factory/review.md`, then call `factory_state` with `action: "record_review"`.
+9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with:
+   - root cause
+   - why the existing tests missed it
+   - the check that prevents recurrence
+   Then call `factory_state` with `action: "record_retro"`.
+
+## Rules
+
+- If a gate blocks you, report the exact reason. Do not look for a bypass.
+- Do not mark done because code compiles. Evidence is a command exit code or a browser screenshot.
+- Keep the diff small. One bug, one fix, one test.
+- If the test is flaky, fix the test or the environment before claiming green.
+- If the bug cannot be reproduced, stop and report what you tried.

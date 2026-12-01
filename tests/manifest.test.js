@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.cwd();
+const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+
+test("manifest paths exist", () => {
+  for (const path of manifest.pi.extensions || []) {
+    assert.ok(existsSync(join(root, path)), `extension exists: ${path}`);
+  }
+  for (const path of manifest.pi.skills || []) {
+    assert.ok(existsSync(join(root, path, "SKILL.md")), `skill exists: ${path}`);
+  }
+  for (const path of manifest.pi.prompts || []) {
+    assert.ok(typeof path === "string" && path.length > 0, "prompt path is a string");
+  }
+});
+
+test("skill names are unique", () => {
+  const names = new Map();
+  for (const path of manifest.pi.skills || []) {
+    const body = readFileSync(join(root, path, "SKILL.md"), "utf8").replace(/\r\n/g, "\n");
+    const match = body.match(/^---\n([\s\S]*?)\n---/);
+    assert.ok(match, `frontmatter exists: ${path}`);
+    const nameLine = match[1].split("\n").find((line) => line.startsWith("name:"));
+    assert.ok(nameLine, `name exists: ${path}`);
+    const name = nameLine.slice(5).trim();
+    assert.ok(!names.has(name), `duplicate skill name ${name}: ${path} and ${names.get(name)}`);
+    names.set(name, path);
+  }
+});
+
+test("vendored skills are recorded with a commit and license", () => {
+  const dir = join(root, "skills", "vendor", "mattpocock");
+  const readme = readFileSync(join(dir, "README.md"), "utf8");
+  assert.match(readme, /fe3b143d813e0d9f0b22531e4e4c5f239745d643/);
+  assert.match(readme, /MIT/);
+  assert.ok(existsSync(join(dir, "LICENSE")));
+  assert.ok(existsSync(join(dir, "in-progress", "software-factory", "SKILL.md")));
+});

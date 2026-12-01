@@ -1,0 +1,44 @@
+{
+  "name": "pi-software-factory",
+  "version": "0.1.0",
+  "description": "A gated software-factory workflow for Pi: spec, failing test, fix, verification, review, retro.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "software-factory", "agentic-coding", "verification"],
+  "pi": {
+    "extensions": ["./extensions/factory/index.ts"],
+    "skills": [
+      "./skills/factory-fix",
+      "./skills/factory-verify",
+      "./skills/vendor/mattpocock/engineering/grill-with-docs",
+      "./skills/vendor/mattpocock/engineering/tdd",
+      "./skills/vendor/mattpocock/engineering/code-review",
+      "./skills/vendor/mattpocock/engineering/retro",
+      "./skills/vendor/mattpocock/engineering/to-spec",
+      "./skills/vendor/mattpocock/engineering/to-tickets",
+      "./skills/vendor/mattpocock/engineering/triage",
+      "./skills/vendor/mattpocock/engineering/diagnosing-bugs",
+      "./skills/vendor/mattpocock/engineering/pr",
+      "./skills/vendor/mattpocock/engineering/implement",
+      "./skills/vendor/mattpocock/engineering/setup-matt-pocock-skills",
+      "./skills/vendor/mattpocock/engineering/codebase-design",
+      "./skills/vendor/mattpocock/engineering/domain-modeling",
+      "./skills/vendor/mattpocock/productivity/grilling",
+      "./skills/vendor/mattpocock/productivity/writing-for-agents",
+      "./skills/vendor/mattpocock/productivity/handoff",
+      "./skills/vendor/mattpocock/in-progress/software-factory",
+      "./skills/vendor/mattpocock/in-progress/loop-me"
+    ],
+    "prompts": ["./prompts/*.md"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
