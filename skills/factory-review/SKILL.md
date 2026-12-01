@@ -38,13 +38,19 @@ runs are what make the gate stall.
 ## Spec
 - <criterion>: <pass/partial/miss> — <evidence>
 
+## Follow-ups
+None
+<!-- or replace None with: - [ ] finding that needs its own ticket -->
+
 Verdict: PASS
 ```
 
 Use `Verdict: FAIL` only when a finding must be fixed before the ticket can
 advance. A style preference is not a FAIL.
 
-6. Call `factory_state` with `action: "record_review"`.
+6. Call `factory_state` with `action: "record_review"`. Every `- [ ]` item in
+   `## Follow-ups` becomes a ticket under `.factory/tickets/`. Use `None` when
+   there is nothing to hand off.
 
 ## Rules
 

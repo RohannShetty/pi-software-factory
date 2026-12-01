@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- `/factory init` creates `GLOSSARY.md`, an ADR, and
+  `docs/factory/PROJECT.md` without overwriting user edits.
+- `/factory resume` continues an active ticket.
+- `/factory fix` resumes an empty TRIAGE ticket instead of creating an orphan
+  when a model fails.
+- Review follow-ups: every `- [ ]` item in `## Follow-ups` becomes a ticket under
+  `.factory/tickets/`.
+- UI detection: if the diff touches HTML/CSS/UI files, the non-UI verify path is
+  refused and browser evidence is required.
+- `docs/AUDIT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/RELEASING.md`,
+  GitHub CI and release workflows.
+- Package metadata: repository, homepage, bugs, publish config.
+
+### Changed
+
+- Review gate now requires `## Follow-ups` (`None` or `- [ ] ...`).
+- `/factory doctor` reports glossary/ADR/project context status.
+- Version bumped to `0.3.0`.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

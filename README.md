@@ -32,8 +32,10 @@ Then, inside a repository:
 
 | Command | What it does |
 |---|---|
-| `/factory fix <description>` | Starts one bug-fix loop |
+| `/factory fix <description>` | Starts or resumes one bug-fix loop |
+| `/factory init` | Creates `GLOSSARY.md`, an ADR, and project context |
 | `/factory status` | Shows stage, spec, evidence, next action |
+| `/factory resume` | Continues the active ticket |
 | `/factory setup` | Walkthrough: ego, Jev, role models |
 | `/factory settings` | Edit project settings |
 | `/factory roles` | Pick a model for each role |
@@ -49,8 +51,9 @@ Then, inside a repository:
 2. **RED_TEST** — the test must fail before source edits are allowed.
 3. **FIX** — source edits allowed; the test must pass to advance.
 4. **VERIFY** — test evidence required; browser evidence required for UI changes.
-5. **REVIEW** — `.factory/review.md` must contain `## Standards`, `## Spec`, and
-   `Verdict: PASS`.
+5. **REVIEW** — `.factory/review.md` must contain `## Standards`, `## Spec`,
+   `## Follow-ups`, and `Verdict: PASS`. Unchecked follow-ups become tickets in
+   `.factory/tickets/`.
 6. **RETRO** — `.factory/retro.md` must name the root cause and the prevention.
 
 Jev is used as a typed judge at the evidence and review gates. If Jev is not
@@ -153,7 +156,26 @@ bypass it exposed.
 State lives in `.factory/state.json` in the target repository. Evidence logs and
 review/retro files live under `.factory/`.
 
-## Limitations in v0.2
+## Project docs
+
+`/factory init` creates:
+
+```text
+GLOSSARY.md
+docs/adr/0001-record-architecture-decisions.md
+docs/factory/PROJECT.md
+```
+
+It is idempotent: existing files are kept. The kickoff reads them when present,
+and the agent is told to run `/factory init` before inventing domain language.
+
+## Contributing and release
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SECURITY.md](SECURITY.md)
+- [docs/RELEASING.md](docs/RELEASING.md)
+
+## Limitations in v0.3
 
 - The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
   write source files; read the diff before approving. `.factory/state.json` is

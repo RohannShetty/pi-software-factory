@@ -1,9 +1,21 @@
 {
   "name": "pi-software-factory",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A gated software-factory workflow for Pi: spec, failing test, fix, verification, review, retro.",
   "type": "module",
   "license": "MIT",
+  "author": "Rohann Shetty",
+  "homepage": "https://github.com/RohannShetty/pi-software-factory#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RohannShetty/pi-software-factory.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RohannShetty/pi-software-factory/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": ["pi-package", "software-factory", "agentic-coding", "verification"],
   "pi": {
     "extensions": ["./extensions/factory/index.ts"],
@@ -51,7 +63,10 @@
     "factory.config.json",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md"
   ],
   "engines": {
     "node": ">=22.19.0"

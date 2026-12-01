@@ -23,7 +23,7 @@ Use the vendored upstream skills rather than reinventing their procedures:
 - `retro` for the RETRO stage.
 - `software-factory` for the canonical vocabulary (task, trigger, run, runner, ticket tracker, git host, orchestrator).
 
-1. **Read the repo first.** Find the failing behavior, the test runner, and the closest existing test. Do not edit source. Use `diagnosing-bugs` if the cause is not obvious.
+1. **Read the repo first.** Read `GLOSSARY.md`, `docs/factory/PROJECT.md`, and relevant `docs/adr/*.md` if they exist. Find the failing behavior, the test runner, and the closest existing test. Do not edit source. Use `diagnosing-bugs` if the cause is not obvious. If the change introduces domain language and those docs are missing, run `/factory init` or ask the user before inventing terms.
 2. **Set the spec.** Call `factory_state` with:
    - `action: "set_spec"`
    - `acceptance`: 2–5 concrete, checkable statements
@@ -36,7 +36,7 @@ Use the vendored upstream skills rather than reinventing their procedures:
 7. **Verify.**
    - UI change: use the `factory-verify` skill, drive the app with `ego-browser`, capture a screenshot, then call `factory_state` with `action: "record_browser"`.
    - Non-UI change: call `factory_state` with `action: "record_verify"`.
-8. **Review.** Use the `factory-review` skill. Review the diff yourself in this turn; do not spawn subagents. Save `.factory/review.md` with `## Standards`, `## Spec`, and a final `Verdict: PASS` line, then call `factory_state` with `action: "record_review"`.
+8. **Review.** Use the `factory-review` skill. Review the diff yourself in this turn; do not spawn subagents. Save `.factory/review.md` with `## Standards`, `## Spec`, `## Follow-ups` (`None` or `- [ ] ...`), and a final `Verdict: PASS` line, then call `factory_state` with `action: "record_review"`.
 9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with explicit `Root cause:` and `Prevention:` sections, then call `factory_state` with `action: "record_retro"`.
 
 ## Rules

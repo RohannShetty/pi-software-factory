@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -16,11 +16,13 @@ const hostRoot = join(
   "node_modules",
 );
 
-const { createJiti } = await import(
-  pathToFileURL(join(hostRoot, "jiti", "lib", "jiti.mjs")).href
-);
+const hasHost = existsSync(join(hostRoot, "jiti", "lib", "jiti.mjs"));
+const createJiti = hasHost
+  ? (await import(pathToFileURL(join(hostRoot, "jiti", "lib", "jiti.mjs")).href)).createJiti
+  : null;
+const hostTest = hasHost ? test : test.skip;
 
-test("extension registers tool and hooks", async () => {
+hostTest("extension registers tool and hooks", async () => {
   const jiti = createJiti(import.meta.url, {
     interopDefault: true,
     alias: {
@@ -58,7 +60,7 @@ test("extension registers tool and hooks", async () => {
   assert.match(tools.factory_state.description, /software-factory/i);
 });
 
-test("command handler sends the kickoff through sendUserMessage", async () => {
+hostTest("command handler sends the kickoff through sendUserMessage", async () => {
   const jiti = createJiti(import.meta.url, {
     interopDefault: true,
     alias: {
@@ -106,7 +108,7 @@ test("command handler sends the kickoff through sendUserMessage", async () => {
   }
 });
 
-test("doctor and settings commands resolve", async () => {
+hostTest("doctor and settings commands resolve", async () => {
   const jiti = createJiti(import.meta.url, {
     interopDefault: true,
     alias: {
@@ -173,7 +175,7 @@ test("doctor and settings commands resolve", async () => {
   }
 });
 
-test("runs the full loop on the sandbox bug without an LLM", async () => {
+hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
   const jiti = createJiti(import.meta.url, {
     interopDefault: true,
     alias: {
@@ -200,6 +202,12 @@ test("runs the full loop on the sandbox bug without an LLM", async () => {
   const sandbox = join(process.cwd(), "..", "factory-sandbox");
   cpSync(sandbox, cwd, { recursive: true });
   rmSync(join(cwd, ".factory"), { recursive: true, force: true });
+  const seededCart = join(cwd, "src", "cart.js");
+  const seeded = readFileSync(seededCart, "utf8").replace(
+    "return item.price * item.quantity;",
+    "return item.price;",
+  );
+  writeFileSync(seededCart, seeded);
   process.env.FACTORY_JEV_DISABLED = "1";
 
   const ctx = { cwd };
@@ -244,12 +252,18 @@ test("runs the full loop on the sandbox bug without an LLM", async () => {
         "## Spec",
         "Both acceptance criteria are implemented and covered by the two existing tests.",
         "",
+        "## Follow-ups",
+        "- [ ] public/index.html still renders item.price in the line column",
+        "",
         "Verdict: PASS",
       ].join("\n"),
     );
     const review = await invoke({ action: "record_review", path: ".factory/review.md" });
     assert.match(review.content[0].text, /Review recorded/);
     assert.equal(readState(cwd).stage, "RETRO");
+    const tickets = readdirSync(join(cwd, ".factory", "tickets"));
+    assert.equal(tickets.length, 1);
+    assert.match(readFileSync(join(cwd, ".factory", "tickets", tickets[0]), "utf8"), /public\/index\.html/);
 
     mkdirSync(join(cwd, ".factory"), { recursive: true });
     writeFileSync(

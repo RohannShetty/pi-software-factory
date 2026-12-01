@@ -135,6 +135,9 @@ test("requires a structured review and retro", () => {
         "## Spec",
         "Both acceptance criteria are implemented and covered by the two existing tests.",
         "",
+        "## Follow-ups",
+        "None",
+        "",
         "Verdict: PASS",
       ].join("\n"),
     );
@@ -154,6 +157,9 @@ test("requires a structured review and retro", () => {
       ].join("\n"),
     );
     assert.equal(validateRetroArtifact(".factory/retro.md", cwd).ok, true);
+    const retroVerdict = validateRetroArtifact(".factory/retro.md", cwd);
+    assert.match(retroVerdict.cause, /lineTotal ignored item\.quantity/);
+    assert.match(retroVerdict.prevention, /keep the leaf and aggregate tests/i);
 
     writeFileSync(join(cwd, ".factory", "retro.md"), "fixed it\n");
     assert.equal(validateRetroArtifact(".factory/retro.md", cwd).ok, false);

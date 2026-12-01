@@ -4,8 +4,8 @@
 
 ```text
 $ cd D:/github_softwares/pi-software-factory && npm test
-tests 33
-pass 33
+tests 35
+pass 35
 fail 0
 ```
 

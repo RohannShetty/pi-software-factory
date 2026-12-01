@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in the factory loop failed, passed falsely, or blocked you.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste API keys, tokens, session exports with credentials, or private repo data.
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: pi
+    attributes:
+      label: Pi version
+      placeholder: 1.7.0
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and stage
+      description: The exact `/factory` command and the stage where it failed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What actually happened
+      description: Include the gate message and, if safe, the state summary with secrets removed.
+    validations:
+      required: true

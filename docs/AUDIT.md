@@ -28,7 +28,12 @@ has no published update channel yet.
 | 12 | Medium | Dead `input` handler was unreachable once a command was registered. | Fixed: removed; one command entry point. |
 | 13 | Medium | A test command like `true`, `echo`, or `npm test || true` could fake red/green. | Fixed: `validateTestCommand` rejects no-ops and masked failures. |
 | 14 | Low | Default researcher/scout model was not usable in OpenCode Go. | Fixed: defaults to `opencode-go/deepseek-v4.1-flash`. |
-| 15 | Low | No changelog/version for package updates. | Fixed: `0.2.0` and `CHANGELOG.md`. |
+| 15 | Low | No changelog/version for package updates. | Fixed: `0.3.0` and `CHANGELOG.md`. |
+| 16 | High | Glossaries, ADRs, and project context were never created. | Fixed: `/factory init` creates all three, idempotently. |
+| 17 | High | Review findings stayed prose; the render-layer bug became nobody's work. | Fixed: `## Follow-ups` items become `.factory/tickets/`. |
+| 18 | High | A backend-only ticket could ship with a broken UI. | Fixed: changed UI files force browser evidence. |
+| 19 | Medium | A failed run left an orphan TRIAGE ticket. | Fixed: `/factory fix` resumes an empty TRIAGE ticket; `/factory resume` continues any active one. |
+| 20 | Medium | No CI, release workflow, or GitHub home. | Fixed: CI/release workflows and repository metadata. |
 
 ## Open risks
 
@@ -71,7 +76,7 @@ and rewrites `VENDORED.json`. Package updates depend on install type:
 ## Verification run
 
 ```text
-npm test                         33 pass, 0 fail
+npm test                         35 pass, 0 fail
 /factory update                  vendored == upstream
 ego-browser live                 PNG 10,496 bytes, snapshot showed $7 bug
 live RPC /factory fix            DONE, signed, 7 factory_state calls, 119s

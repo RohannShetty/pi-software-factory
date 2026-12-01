@@ -176,9 +176,9 @@ a human.
 | ego-browser missing | Verification reports the missing dependency; no false pass |
 | Agent claims done without evidence | State machine has no path to DONE without artifacts |
 
-## Acceptance criteria for v0.2
+## Acceptance criteria for v0.3
 
-1. `npm test` passes 33 unit and integration tests.
+1. `npm test` passes 35 unit and integration tests.
 2. The extension loads through Pi's jiti loader and registers the command, tool,
    and hooks.
 3. A full loop on the sandbox bug reaches DONE using only the tool, with no LLM.
