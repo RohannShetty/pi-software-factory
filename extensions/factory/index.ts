@@ -208,7 +208,10 @@ function availableModelIds(ctx: ExtensionContext) {
 
 function doctorLines(ctx: ExtensionContext) {
   const config = loadConfigFor(ctx.cwd);
-  const ego = egoAvailable();
+  const ego = egoAvailable({
+    ...process.env,
+    EGO_BROWSER_PATH: config.ego?.command || process.env.EGO_BROWSER_PATH,
+  });
   const jev = resolveJevConfig(process.env, config.jev);
   const models = availableModelIds(ctx);
   const roles = roleEntries(config);
@@ -290,6 +293,7 @@ async function settingsMenu(ctx: ExtensionContext) {
       `Jev model: ${config.jev.model || "(provider default)"}`,
       `Jev gate: ${config.jev.enabled ? "on" : "off"}`,
       `Ego required for UI: ${config.ego.requireForUiChanges ? "yes" : "no"}`,
+      `Ego command: ${config.ego.command || "(auto-detect)"}`,
       `Test timeout: ${config.limits.testTimeoutMs} ms`,
       "Role models",
       "Show effective config",
@@ -320,6 +324,13 @@ async function settingsMenu(ctx: ExtensionContext) {
     if (choice.startsWith("Ego required")) {
       saveProjectConfig(ctx.cwd, { ego: { requireForUiChanges: !config.ego.requireForUiChanges } });
       ctx.ui.notify(`Ego requirement ${config.ego.requireForUiChanges ? "off" : "on"}`, "info");
+      continue;
+    }
+
+    if (choice.startsWith("Ego command")) {
+      const value = await ctx.ui.input("ego-browser command or absolute path", config.ego.command || "");
+      saveProjectConfig(ctx.cwd, { ego: { command: value?.trim() || null } });
+      ctx.ui.notify(value?.trim() ? `Ego command → ${value.trim()}` : "Ego command → auto-detect", "info");
       continue;
     }
 
@@ -446,7 +457,11 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
       ctx.ui.notify("No active factory ticket.", "error");
       return { action: "handled" as const };
     }
-    const ego = egoAvailable();
+    const config = loadConfigFor(ctx.cwd);
+    const ego = egoAvailable({
+      ...process.env,
+      EGO_BROWSER_PATH: config.ego?.command || process.env.EGO_BROWSER_PATH,
+    });
     const lines = [
       buildVerifyKickoff(state),
       "",
