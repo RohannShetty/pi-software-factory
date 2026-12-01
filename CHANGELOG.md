@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.1] - 2026-12-01
+
+- Release workflow no longer blocks the GitHub Release when the npm token is
+  missing or lacks publish permission. A failed npm publish leaves the GitHub
+  Release and tarball available.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
