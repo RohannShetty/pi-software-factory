@@ -118,3 +118,20 @@ An earlier run reached REVIEW and stalled after launching an async review
 subagent. The gate was correct — no review artifact, no advance — but it was a
 bad user experience. The package now ships `factory-review`, an in-turn review
 that does not spawn subagents, and the live run above completes without it.
+
+## 8. v0.3 live run
+
+After adding `/factory init`, follow-up tickets, and UI detection:
+
+```text
+model: opencode-go/deepseek-v4.1-flash
+tools: factory_state x7, edit x2, write x2, bash x5, read x5, ls x3, find x1
+stage: DONE
+state: signed
+review: Verdict PASS, followUps []
+elapsed: 142s
+```
+
+The retro gate now parses `Root cause:` and `Prevention:` from the artifact into
+state, so the evidence summary is populated even when the tool call omits those
+fields.

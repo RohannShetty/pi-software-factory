@@ -30,7 +30,7 @@ Then verify the tarball contains:
 ## Tag and release
 
 ```bash
-git tag v0.3.1
+git tag v0.3.2
 git push origin main --tags
 ```
 

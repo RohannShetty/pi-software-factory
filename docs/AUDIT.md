@@ -28,7 +28,7 @@ has no published update channel yet.
 | 12 | Medium | Dead `input` handler was unreachable once a command was registered. | Fixed: removed; one command entry point. |
 | 13 | Medium | A test command like `true`, `echo`, or `npm test || true` could fake red/green. | Fixed: `validateTestCommand` rejects no-ops and masked failures. |
 | 14 | Low | Default researcher/scout model was not usable in OpenCode Go. | Fixed: defaults to `opencode-go/deepseek-v4.1-flash`. |
-| 15 | Low | No changelog/version for package updates. | Fixed: `0.3.1` and `CHANGELOG.md`. |
+| 15 | Low | No changelog/version for package updates. | Fixed: `0.3.2` and `CHANGELOG.md`. |
 | 16 | High | Glossaries, ADRs, and project context were never created. | Fixed: `/factory init` creates all three, idempotently. |
 | 17 | High | Review findings stayed prose; the render-layer bug became nobody's work. | Fixed: `## Follow-ups` items become `.factory/tickets/`. |
 | 18 | High | A backend-only ticket could ship with a broken UI. | Fixed: changed UI files force browser evidence. |
