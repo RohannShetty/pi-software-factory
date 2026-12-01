@@ -86,7 +86,8 @@ The package vendors Matt Pocock's upstream skills unmodified under
 ## Design
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the stage machine, service slots,
-failure modes, and v0.2 candidates.
+failure modes, and v0.2 candidates. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for
+the live run that reached DONE and the bypass it exposed.
 
 ## State
 
