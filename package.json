@@ -1,6 +1,6 @@
 {
-  "name": "pi-software-factory",
-  "version": "0.3.1",
+  "name": "pi-software-factory-gated",
+  "version": "0.3.2",
   "description": "A gated software-factory workflow for Pi: spec, failing test, fix, verification, review, retro.",
   "type": "module",
   "license": "MIT",

@@ -34,6 +34,7 @@ has no published update channel yet.
 | 18 | High | A backend-only ticket could ship with a broken UI. | Fixed: changed UI files force browser evidence. |
 | 19 | Medium | A failed run left an orphan TRIAGE ticket. | Fixed: `/factory fix` resumes an empty TRIAGE ticket; `/factory resume` continues any active one. |
 | 20 | Medium | No CI, release workflow, or GitHub home. | Fixed: CI/release workflows and repository metadata. |
+| 21 | High | `pi-software-factory` on npm is owned by another publisher; publish returned 404. | Fixed: npm name is `pi-software-factory-gated`; GitHub release works. |
 
 ## Open risks
 
@@ -45,8 +46,9 @@ has no published update channel yet.
 3. **Review independence.** `factory-review` is the same model in the same
    session. It is a brake, not an independent reviewer. Use `code-review` with
    subagents manually when independence matters more than speed.
-4. **No published package.** A local path install does not auto-update. Git/npm
-   installs need `pi update --extensions`; exact npm pins do not move.
+4. **npm publish needs an account.** The package name is now
+   `pi-software-factory-gated`; the GitHub Release exists. `npm publish` still
+   requires `npm login` or a valid `NPM_TOKEN` with publish rights.
 5. **Skill drift.** Upstream Matt skills are copied. `/factory update --apply`
    updates them, but the wrapper skills may need a matching edit when an upstream
    procedure changes.

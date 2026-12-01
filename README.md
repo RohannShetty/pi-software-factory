@@ -2,6 +2,10 @@
 
 A Pi package that adds a gated bug-fix loop to any repository:
 
+> npm package: **`pi-software-factory-gated`**. The npm name
+> `pi-software-factory` is owned by another publisher; the GitHub repository
+> keeps the shorter name.
+
 ```
 TRIAGE -> SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE
 ```
@@ -12,14 +16,28 @@ for UI changes, browser evidence.
 
 ## Install
 
+Git, pinned:
+
 ```bash
-pi install ./pi-software-factory
+pi install git:github.com/RohannShetty/pi-software-factory@v0.3.2
 ```
 
-Or try it for one run:
+npm:
 
 ```bash
-pi -e ./pi-software-factory
+pi install npm:pi-software-factory-gated@0.3.2
+```
+
+Local checkout:
+
+```bash
+pi install D:/github_softwares/pi-software-factory
+```
+
+Or try one run without changing settings:
+
+```bash
+pi -e D:/github_softwares/pi-software-factory
 ```
 
 Then, inside a repository:

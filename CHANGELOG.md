@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.2] - 2026-12-01
+
+- npm package name changed to `pi-software-factory-gated` because
+  `pi-software-factory` is owned by another publisher on npm. The GitHub
+  repository keeps the `pi-software-factory` name.
+
 ## [0.3.1] - 2026-12-01
 
 - Release workflow no longer blocks the GitHub Release when the npm token is
