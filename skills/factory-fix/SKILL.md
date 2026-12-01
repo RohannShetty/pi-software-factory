@@ -42,6 +42,7 @@ Use the vendored upstream skills rather than reinventing their procedures:
 ## Rules
 
 - If a gate blocks you, report the exact reason. Do not look for a bypass.
+- Use the `read`, `ls`, `rg`, and `find` tools for inspection. Avoid bash commands built on `head`, `tail`, `wc`, and `xargs`; they are missing on some hosts.
 - `.factory/state.json` belongs to the `factory_state` tool. Never read, write, move, or delete it with bash or file tools. Direct writes are blocked and invalidate the run.
 - Do not mark done because code compiles. Evidence is a command exit code or a browser screenshot.
 - Keep the diff small. One bug, one fix, one test.

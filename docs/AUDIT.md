@@ -35,6 +35,8 @@ has no published update channel yet.
 | 19 | Medium | A failed run left an orphan TRIAGE ticket. | Fixed: `/factory fix` resumes an empty TRIAGE ticket; `/factory resume` continues any active one. |
 | 20 | Medium | No CI, release workflow, or GitHub home. | Fixed: CI/release workflows and repository metadata. |
 | 21 | High | `pi-software-factory` on npm is owned by another publisher; publish returned 404. | Fixed: npm name is `pi-software-factory-gated`; GitHub release works. |
+| 22 | High | `/factory init` wrote empty templates and stopped; no interview, no glossary update. | Fixed: it now starts a grilling session and fills the docs. |
+| 23 | High | Test-command detection only read npm `scripts.test`; Python/uv repos got `(not detected)`. | Fixed: uv/pytest, Go, Rust, Deno, Composer, Makefile detection. |
 
 ## Open risks
 

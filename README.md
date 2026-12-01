@@ -19,13 +19,13 @@ for UI changes, browser evidence.
 Git, pinned:
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.3.2
+pi install git:github.com/RohannShetty/pi-software-factory@v0.3.3
 ```
 
 npm:
 
 ```bash
-pi install npm:pi-software-factory-gated@0.3.2
+pi install npm:pi-software-factory-gated@0.3.3
 ```
 
 Local checkout:
@@ -39,6 +39,10 @@ Or try one run without changing settings:
 ```bash
 pi -e D:/github_softwares/pi-software-factory
 ```
+
+Do not load the same package twice (for example a global git install and a
+project-local install). Pi reports a `factory_state` tool conflict. Use one
+channel per machine or per project.
 
 Then, inside a repository:
 

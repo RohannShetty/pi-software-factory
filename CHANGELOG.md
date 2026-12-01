@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.3] - 2026-12-01
+
+- `/factory init` now starts a real grilling session and fills the docs; it no
+  longer stops after writing placeholder templates.
+- Test-command detection covers `pyproject.toml` + `uv.lock` (`uv run pytest`),
+  pytest/tox, Go, Rust, Deno, Composer, and Makefile.
+- UI detection includes `frontend/` and `web/`, and `PROJECT.md` lists them.
+- The kickoff and `factory-fix` skill tell the agent to use `read`/`ls`/`rg`/`find`
+  instead of bash coreutils that may be missing.
+
 ## [0.3.2] - 2026-12-01
 
 - npm package name changed to `pi-software-factory-gated` because

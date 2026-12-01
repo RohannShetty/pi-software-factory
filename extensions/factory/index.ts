@@ -31,7 +31,7 @@ import {
   validateReviewArtifact,
   validateTestCommand,
 } from "../../lib/gates.js";
-import { buildContextMessage, buildKickoffPrompt, buildVerifyKickoff } from "../../lib/prompt.js";
+import { buildContextMessage, buildInitPrompt, buildKickoffPrompt, buildVerifyKickoff } from "../../lib/prompt.js";
 
 const execAsync = promisify(exec);
 
@@ -547,6 +547,9 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
     ];
     ctx.ui.setWidget("factory-init", lines);
     ctx.ui.notify(result.created.length ? `Created ${result.created.length} project doc(s).` : "Project docs already exist.", "info");
+    if (ctx.hasUI && !tail.includes("--quick")) {
+      return { action: "transform" as const, text: buildInitPrompt(result) };
+    }
     return { action: "handled" as const };
   }
 
