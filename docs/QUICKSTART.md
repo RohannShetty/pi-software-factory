@@ -35,7 +35,27 @@ For a one-off run without changing settings:
 pi -e D:/github_softwares/pi-software-factory
 ```
 
-## 3. Start a ticket
+## 3. Run setup once
+
+Inside Pi:
+
+```text
+/factory setup
+```
+
+It checks three things:
+
+| Check | What it means |
+|---|---|
+| ego | `ego-browser` was found, with its path and version |
+| Jev | a provider key was found, with the profile and model |
+| role models | each configured role exists in this session |
+
+`/factory doctor` prints the same checks at any time. `/factory settings` edits
+Jev, ego, timeout, and config. `/factory roles` opens a model picker for each
+role.
+
+## 4. Start a ticket
 
 In the repository you want to fix:
 
@@ -46,7 +66,7 @@ In the repository you want to fix:
 The first turn is a normal Pi turn. The extension injects the current stage and
 the kickoff procedure.
 
-## 4. What happens, stage by stage
+## 5. What happens, stage by stage
 
 | Stage | You see | The agent must do |
 |---|---|---|
@@ -55,8 +75,8 @@ the kickoff procedure.
 | `RED_TEST` | Only test files are writable | Add a test that fails for the right reason |
 | `FIX` | Source edits unlock | Make the test pass |
 | `VERIFY` | Test evidence, plus browser evidence for UI | Run the test, drive ego-browser, record evidence |
-| `REVIEW` | `.factory/review.md` required | Run `code-review`, save findings |
-| `RETRO` | `.factory/retro.md` required | Run `retro`, record cause and prevention |
+| `REVIEW` | `.factory/review.md` required | Use `factory-review`, write `## Standards`, `## Spec`, `Verdict: PASS` |
+| `RETRO` | `.factory/retro.md` required | Use `retro`, write `Root cause:` and `Prevention:` |
 | `DONE` | Ticket closed | Start a new one |
 
 Check progress at any time:
@@ -65,7 +85,7 @@ Check progress at any time:
 /factory status
 ```
 
-## 5. Try it on the sandbox first
+## 6. Try it on the sandbox first
 
 The sandbox is deliberately broken:
 
@@ -84,7 +104,7 @@ return item.price * item.quantity;
 Expected end state: `.factory/state.json` says `DONE`, the test passes, and the
 review and retro files exist.
 
-## 6. If a gate blocks you
+## 7. If a gate blocks you
 
 The block message is the instruction. Common ones:
 

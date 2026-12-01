@@ -34,6 +34,15 @@ test("auto-detects OpenCode Zen when TypeSafe is absent", () => {
   assert.equal(config.model, "jev-1.13-free");
 });
 
+test("environment profile overrides an auto config value", () => {
+  const config = resolveJevConfig(
+    { OPENROUTER_API_KEY: "or-key", FACTORY_JEV_PROFILE: "openrouter" },
+    { profile: "auto" },
+  );
+  assert.equal(config.profile, "openrouter");
+  assert.equal(config.model, "typesafe/jev-1.13");
+});
+
 test("returns missing config when no key is present", () => {
   const config = resolveJevConfig({}, { allowPiAuth: false });
   assert.equal(config.missing, true);

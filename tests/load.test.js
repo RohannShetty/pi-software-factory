@@ -53,63 +53,9 @@ test("extension registers tool and hooks", async () => {
 
   assert.ok(commands.factory, "factory command is registered");
   assert.ok(tools.factory_state, "factory_state tool is registered");
-  assert.ok(hooks.input, "input handler is registered");
   assert.ok(hooks.tool_call, "tool_call gate is registered");
   assert.ok(hooks.before_agent_start, "before_agent_start hook is registered");
   assert.match(tools.factory_state.description, /software-factory/i);
-});
-
-test("input handler starts a ticket and transforms the prompt", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
-  const mod = await jiti.import(
-    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
-  );
-
-  const hooks = {};
-  const pi = {
-    registerCommand: () => {},
-    registerTool: () => {},
-    on: (event, handler) => {
-      hooks[event] = handler;
-    },
-    sendUserMessage: () => {},
-  };
-  mod.default(pi);
-
-  const cwd = mkdtempSync(join(tmpdir(), "factory-cmd-"));
-  const ctx = {
-    cwd,
-    hasUI: false,
-    ui: {
-      notify: () => {},
-      setStatus: () => {},
-      setWidget: () => {},
-      confirm: async () => true,
-      input: async () => "",
-    },
-  };
-
-  try {
-    const result = await hooks.input(
-      { text: "/factory fix cart total ignores quantity", source: "interactive" },
-      ctx,
-    );
-    assert.equal(result.action, "transform");
-    const state = readState(cwd);
-    assert.equal(state.stage, "TRIAGE");
-    assert.equal(state.ticket.title, "cart total ignores quantity");
-    assert.match(result.text, /gated software-factory/);
-    assert.match(result.text, /diagnosing-bugs|tdd/);
-    assert.match(result.text, /Do not read, write, move, or delete \.factory\/state\.json/);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
 });
 
 test("command handler sends the kickoff through sendUserMessage", async () => {
@@ -155,6 +101,73 @@ test("command handler sends the kickoff through sendUserMessage", async () => {
     assert.equal(sent.length, 1);
     assert.match(sent[0], /gated software-factory/);
     assert.equal(readState(cwd).stage, "TRIAGE");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("doctor and settings commands resolve", async () => {
+  const jiti = createJiti(import.meta.url, {
+    interopDefault: true,
+    alias: {
+      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
+      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
+    },
+  });
+  const mod = await jiti.import(
+    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
+  );
+
+  const commands = {};
+  const widgets = {};
+  const pi = {
+    registerCommand: (name, options) => {
+      commands[name] = options;
+    },
+    registerTool: () => {},
+    on: () => {},
+    sendUserMessage: () => {},
+  };
+  mod.default(pi);
+
+  const cwd = mkdtempSync(join(tmpdir(), "factory-ui-"));
+  const ctx = {
+    cwd,
+    hasUI: true,
+    isIdle: () => true,
+    modelRegistry: {
+      getAvailable: () => [
+        { provider: "opencode-go", id: "deepseek-v4.1-flash" },
+        { provider: "opencode-go", id: "glm-5.3" },
+      ],
+    },
+    ui: {
+      notify: () => {},
+      setStatus: () => {},
+      setWidget: (name, lines) => {
+        widgets[name] = lines;
+      },
+      confirm: async () => true,
+      input: async () => "",
+      select: async () => "Close",
+    },
+  };
+
+  try {
+    await commands.factory.handler("doctor", ctx);
+    assert.ok(widgets["factory-doctor"], "doctor writes a widget");
+    assert.match(widgets["factory-doctor"].join("\n"), /package:/);
+    assert.match(widgets["factory-doctor"].join("\n"), /ego:/);
+
+    let selects = 0;
+    ctx.ui.select = async () => (selects++ === 0 ? "Jev gate: on" : "Close");
+    await commands.factory.handler("settings", ctx);
+    const project = JSON.parse(readFileSync(join(cwd, ".factory", "config.json"), "utf8"));
+    assert.equal(project.jev.enabled, false);
+
+    ctx.ui.select = async () => "Close";
+    await commands.factory.handler("setup", ctx);
+    assert.equal(readState(cwd), null);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -222,12 +235,33 @@ test("runs the full loop on the sandbox bug without an LLM", async () => {
     assert.equal(readState(cwd).stage, "REVIEW");
 
     mkdirSync(join(cwd, ".factory"), { recursive: true });
-    writeFileSync(join(cwd, ".factory", "review.md"), "No blocking findings.\n");
+    writeFileSync(
+      join(cwd, ".factory", "review.md"),
+      [
+        "## Standards",
+        "No documented standard violations. The change is one line and follows the existing style.",
+        "",
+        "## Spec",
+        "Both acceptance criteria are implemented and covered by the two existing tests.",
+        "",
+        "Verdict: PASS",
+      ].join("\n"),
+    );
     const review = await invoke({ action: "record_review", path: ".factory/review.md" });
     assert.match(review.content[0].text, /Review recorded/);
     assert.equal(readState(cwd).stage, "RETRO");
 
-    writeFileSync(join(cwd, ".factory", "retro.md"), "Root cause: quantity ignored.\n");
+    mkdirSync(join(cwd, ".factory"), { recursive: true });
+    writeFileSync(
+      join(cwd, ".factory", "retro.md"),
+      [
+        "# Retro",
+        "",
+        "Root cause: lineTotal ignored item.quantity, so carts with quantity above one undercounted.",
+        "",
+        "Prevention: keep the leaf and aggregate tests; both fail immediately if quantity is ignored again.",
+      ].join("\n"),
+    );
     const retro = await invoke({ action: "record_retro", path: ".factory/retro.md" });
     assert.match(retro.content[0].text, /Ticket complete/);
     assert.equal(readState(cwd).stage, "DONE");

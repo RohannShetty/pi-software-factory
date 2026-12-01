@@ -1,6 +1,6 @@
 {
   "name": "pi-software-factory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A gated software-factory workflow for Pi: spec, failing test, fix, verification, review, retro.",
   "type": "module",
   "license": "MIT",
@@ -9,6 +9,7 @@
     "extensions": ["./extensions/factory/index.ts"],
     "skills": [
       "./skills/factory-fix",
+      "./skills/factory-review",
       "./skills/factory-verify",
       "./skills/vendor/mattpocock/engineering/grill-with-docs",
       "./skills/vendor/mattpocock/engineering/tdd",
@@ -36,8 +37,22 @@
     "typebox": "*"
   },
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "vendor:check": "node scripts/update-vendor.mjs",
+    "vendor:update": "node scripts/update-vendor.mjs --apply"
   },
+  "files": [
+    "extensions",
+    "lib",
+    "skills",
+    "prompts",
+    "docs",
+    "scripts",
+    "factory.config.json",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "engines": {
     "node": ">=22.19.0"
   }

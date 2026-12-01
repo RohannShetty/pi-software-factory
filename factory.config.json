@@ -4,8 +4,8 @@
     "planner": "openai-codex/gpt-6.2-sol",
     "worker": "opencode-go/deepseek-v4.1-flash",
     "reviewer": "opencode-go/glm-5.3",
-    "researcher": "opencode-go/hy4-flash-free",
-    "scout": "opencode-go/hy4-flash-free",
+    "researcher": "opencode-go/deepseek-v4.1-flash",
+    "scout": "opencode-go/deepseek-v4.1-flash",
     "evidenceAuditor": "openai-codex/gpt-6.2-sol"
   },
   "jev": {

@@ -1,17 +1,18 @@
-# Evidence: v0.1 actually ran
+# Evidence: v0.2 actually ran
 
 ## 1. Unit and integration suite
 
 ```text
 $ cd D:/github_softwares/pi-software-factory && npm test
-tests 27
-pass 27
+tests 33
+pass 33
 fail 0
 ```
 
-Covers state transitions, edit gates, tamper detection, Jev request/response
-shape, manifest/skill integrity, command/input registration, and a full loop on
-the sandbox using only the tool.
+Covers state transitions, edit gates, tamper detection, config layering, Jev
+request/response shape, structured review/retro gates, screenshot magic bytes,
+manifest/skill integrity, command registration, and a full loop on the sandbox
+using only the tool.
 
 ## 2. Live Jev call (TypeSafe profile)
 
@@ -71,9 +72,49 @@ Two fixes followed:
 A second live RPC run then used `factory_state` seven times and reached DONE with
 a signed state file.
 
-## 5. Known stopping point
+## 5. ego(lite) live verification
 
-A third run, with Jev enabled, reached REVIEW and stopped after launching an async
-review subagent. The gate was correct: no review artifact meant no advance. The
-kickoff now tells the agent to run `code-review` synchronously and not leave
-async subagents running. This remains a v0.2 improvement.
+The Windows install was found even though `ego-browser` is not on PATH:
+
+```text
+ego-browser 0.6.4.23
+  chromium 158.0.8127.89
+```
+
+A real ego Space opened the sandbox app, took a snapshot, and captured a
+screenshot:
+
+```text
+taskSpaceId: 1
+page: p1
+shot: D:/github_softwares/factory-sandbox/.factory/evidence/ego.png
+bytes: 10,496
+magic: PNG
+snapshot: "Total: $7", "Expected $10, got $7."
+```
+
+`validateBrowserEvidence` accepts that file and rejects a text file renamed to
+`.png`.
+
+## 6. Strict gates, live run
+
+After the review gate became structured and the review stage stopped using async
+subagents:
+
+```text
+model: opencode-go/deepseek-v4.1-flash
+tools: factory_state x7, edit x2, write x2, bash x8, read x5, ls x1
+stage: DONE
+state: signed
+history: TRIAGE -> SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE
+review: verdict PASS
+retro: root cause + prevention recorded
+elapsed: 119s
+```
+
+## 7. Known stopping point (resolved)
+
+An earlier run reached REVIEW and stalled after launching an async review
+subagent. The gate was correct — no review artifact, no advance — but it was a
+bad user experience. The package now ships `factory-review`, an in-turn review
+that does not spawn subagents, and the live run above completes without it.

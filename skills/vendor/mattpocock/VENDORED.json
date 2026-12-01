@@ -1,0 +1,28 @@
+{
+  "source": "https://github.com/mattpocock/skills",
+  "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+  "commitDate": "2026-11-30T22:42:01Z",
+  "release": "v1.3.2",
+  "license": "MIT",
+  "vendoredAt": "2026-12-01",
+  "skills": [
+    "engineering/grill-with-docs",
+    "engineering/tdd",
+    "engineering/code-review",
+    "engineering/retro",
+    "engineering/to-spec",
+    "engineering/to-tickets",
+    "engineering/triage",
+    "engineering/diagnosing-bugs",
+    "engineering/pr",
+    "engineering/implement",
+    "engineering/setup-matt-pocock-skills",
+    "engineering/codebase-design",
+    "engineering/domain-modeling",
+    "productivity/grilling",
+    "productivity/writing-for-agents",
+    "productivity/handoff",
+    "in-progress/software-factory",
+    "in-progress/loop-me"
+  ]
+}

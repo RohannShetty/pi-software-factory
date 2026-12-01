@@ -19,7 +19,7 @@ The factory package uses Matt's skills as the upstream procedure layer:
 | `grilling` | Shared interview primitive |
 | `domain-modeling` | Glossary and ADR format |
 | `tdd` | RED_TEST and FIX stages |
-| `code-review` | REVIEW stage |
+| `code-review` | Optional manual review; the default REVIEW stage uses our `factory-review` to avoid async subagents |
 | `retro` | RETRO stage |
 | `to-spec`, `to-tickets`, `triage` | Turning a bug report into a scoped ticket |
 | `diagnosing-bugs` | Reproducing before fixing |
@@ -33,11 +33,20 @@ The factory package uses Matt's skills as the upstream procedure layer:
 
 ## Update procedure
 
+Preferred:
+
+```text
+/factory update          # compare vendored commit with upstream
+/factory update --apply  # clone, copy, and rewrite VENDORED.json
+```
+
+Manual equivalent:
+
 ```bash
-git clone --depth 1 https://github.com/mattpocock/skills.git /tmp/matt-skills
-# copy the same directory list, then update the commit hash above
+node scripts/update-vendor.mjs
+node scripts/update-vendor.mjs --apply
 ```
 
 Check the upstream `LICENSE` is still MIT before copying. If a selected skill
-gains a new relative dependency, copy that directory too and add it to the
-`pi.skills` array in `package.json`.
+gains a new relative dependency, add it to `VENDORED.json` and the `pi.skills`
+array in `package.json`.

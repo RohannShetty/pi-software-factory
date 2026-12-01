@@ -9,6 +9,9 @@ import {
   isTestPath,
   validateArtifact,
   validateBrowserEvidence,
+  validateRetroArtifact,
+  validateReviewArtifact,
+  validateTestCommand,
 } from "../lib/gates.js";
 
 function temp() {
@@ -21,13 +24,15 @@ test("blocks all edits when no ticket exists", () => {
   assert.match(verdict.reason, /No active factory ticket/);
 });
 
-test("blocks direct writes to the state file in every stage", () => {
+test("blocks direct writes to the state and config files in every stage", () => {
   for (const stage of ["FIX", "VERIFY", "REVIEW", "RETRO"]) {
-    const state = createState("cart bug");
-    state.stage = stage;
-    const verdict = checkEditAllowed(state, ".factory/state.json", process.cwd());
-    assert.equal(verdict.allow, false, stage);
-    assert.match(verdict.reason, /managed by the factory_state tool/);
+    for (const file of [".factory/state.json", ".factory/config.json"]) {
+      const state = createState("cart bug");
+      state.stage = stage;
+      const verdict = checkEditAllowed(state, file, process.cwd());
+      assert.equal(verdict.allow, false, `${stage} ${file}`);
+      assert.match(verdict.reason, /managed by the harness/);
+    }
   }
 });
 
@@ -80,10 +85,20 @@ test("validates browser evidence and artifacts", () => {
     writeFileSync(join(cwd, ".factory", "review.md"), "no blocking findings\n");
     assert.equal(validateArtifact(".factory/review.md", "Review", cwd).ok, true);
     assert.equal(validateArtifact(".factory/missing.md", "Review", cwd).ok, false);
-    writeFileSync(join(cwd, "shot.png"), "not really a png");
+
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(9000),
+    ]);
+    writeFileSync(join(cwd, "shot.png"), png);
     assert.equal(
       validateBrowserEvidence({ url: "http://127.0.0.1:4310", screenshot: "shot.png" }, cwd).ok,
       true,
+    );
+    writeFileSync(join(cwd, "fake.png"), "not really a png");
+    assert.equal(
+      validateBrowserEvidence({ url: "http://127.0.0.1:4310", screenshot: "fake.png" }, cwd).ok,
+      false,
     );
     assert.equal(
       validateBrowserEvidence({ url: "not-a-url", screenshot: "shot.png" }, cwd).ok,
@@ -93,6 +108,55 @@ test("validates browser evidence and artifacts", () => {
       validateBrowserEvidence({ url: "http://127.0.0.1:4310", screenshot: "missing.png" }, cwd).ok,
       false,
     );
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("rejects non-test commands and masked failures", () => {
+  assert.equal(validateTestCommand("npm test").ok, true);
+  assert.equal(validateTestCommand("node --test").ok, true);
+  assert.equal(validateTestCommand("true").ok, false);
+  assert.equal(validateTestCommand("echo ok").ok, false);
+  assert.equal(validateTestCommand("npm test || true").ok, false);
+  assert.equal(validateTestCommand("npm test; exit 0").ok, false);
+});
+
+test("requires a structured review and retro", () => {
+  const cwd = temp();
+  try {
+    mkdirSync(join(cwd, ".factory"), { recursive: true });
+    writeFileSync(
+      join(cwd, ".factory", "review.md"),
+      [
+        "## Standards",
+        "No documented standard violations. The change is one line and follows the existing style.",
+        "",
+        "## Spec",
+        "Both acceptance criteria are implemented and covered by the two existing tests.",
+        "",
+        "Verdict: PASS",
+      ].join("\n"),
+    );
+    assert.equal(validateReviewArtifact(".factory/review.md", cwd).ok, true);
+
+    writeFileSync(join(cwd, ".factory", "review.md"), "## Standards\nfine\n\n## Spec\nfine\n\nVerdict: FAIL\n");
+    assert.equal(validateReviewArtifact(".factory/review.md", cwd).ok, false);
+
+    writeFileSync(
+      join(cwd, ".factory", "retro.md"),
+      [
+        "# Retro",
+        "",
+        "Root cause: lineTotal ignored item.quantity, so carts with quantity above one undercounted.",
+        "",
+        "Prevention: keep the leaf and aggregate tests; both fail immediately if quantity is ignored again.",
+      ].join("\n"),
+    );
+    assert.equal(validateRetroArtifact(".factory/retro.md", cwd).ok, true);
+
+    writeFileSync(join(cwd, ".factory", "retro.md"), "fixed it\n");
+    assert.equal(validateRetroArtifact(".factory/retro.md", cwd).ok, false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

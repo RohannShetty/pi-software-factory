@@ -39,4 +39,12 @@ test("vendored skills are recorded with a commit and license", () => {
   assert.match(readme, /MIT/);
   assert.ok(existsSync(join(dir, "LICENSE")));
   assert.ok(existsSync(join(dir, "in-progress", "software-factory", "SKILL.md")));
+
+  const vendored = JSON.parse(readFileSync(join(dir, "VENDORED.json"), "utf8"));
+  assert.equal(vendored.commit, "fe3b143d813e0d9f0b22531e4e4c5f239745d643");
+  assert.equal(vendored.license, "MIT");
+  assert.equal(vendored.skills.length, 18);
+  for (const relative of vendored.skills) {
+    assert.ok(existsSync(join(dir, relative, "SKILL.md")), `vendored skill: ${relative}`);
+  }
 });

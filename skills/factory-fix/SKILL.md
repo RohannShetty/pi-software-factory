@@ -36,12 +36,8 @@ Use the vendored upstream skills rather than reinventing their procedures:
 7. **Verify.**
    - UI change: use the `factory-verify` skill, drive the app with `ego-browser`, capture a screenshot, then call `factory_state` with `action: "record_browser"`.
    - Non-UI change: call `factory_state` with `action: "record_verify"`.
-8. **Review.** Run the `code-review` skill synchronously, with the acceptance criteria as the spec. Do not leave async subagents running. Save the combined findings to `.factory/review.md`, then call `factory_state` with `action: "record_review"`.
-9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with:
-   - root cause
-   - why the existing tests missed it
-   - the check that prevents recurrence
-   Then call `factory_state` with `action: "record_retro"`.
+8. **Review.** Use the `factory-review` skill. Review the diff yourself in this turn; do not spawn subagents. Save `.factory/review.md` with `## Standards`, `## Spec`, and a final `Verdict: PASS` line, then call `factory_state` with `action: "record_review"`.
+9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with explicit `Root cause:` and `Prevention:` sections, then call `factory_state` with `action: "record_retro"`.
 
 ## Rules
 

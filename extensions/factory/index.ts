@@ -1,13 +1,15 @@
 import { exec } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { loadConfig } from "../../lib/config.js";
+import { loadConfigFor, roleEntries, saveProjectConfig, resetProjectConfig, configPaths } from "../../lib/config.js";
 import { askJev, choiceQuestion, resolveJevConfig } from "../../lib/jev.js";
 import { buildEgoVerificationPrompt, egoAvailable } from "../../lib/ego.js";
+import { packageInfo, vendoredInfo } from "../../lib/package.js";
 import {
   advance,
   createState,
@@ -22,13 +24,14 @@ import {
 import {
   checkEditAllowed,
   relativeToCwd,
-  validateArtifact,
   validateBrowserEvidence,
+  validateRetroArtifact,
+  validateReviewArtifact,
+  validateTestCommand,
 } from "../../lib/gates.js";
 import { buildContextMessage, buildKickoffPrompt, buildVerifyKickoff } from "../../lib/prompt.js";
 
 const execAsync = promisify(exec);
-const config = loadConfig();
 
 function text(value: string) {
   return { content: [{ type: "text" as const, text: value }], details: {} };
@@ -89,6 +92,7 @@ function tail(value: string, limit = 4000) {
 }
 
 async function jevGate(state: any, cwd: string, kind: "browser" | "review") {
+  const config = loadConfigFor(cwd);
   if (!config.jev?.enabled || process.env.FACTORY_JEV_DISABLED === "1") {
     return { ok: true, skipped: true, reason: "Jev disabled" };
   }
@@ -157,7 +161,12 @@ function parseFactoryArgs(args: string) {
 
 async function startTicket(args: string, ctx: ExtensionContext) {
   const cwd = ctx.cwd;
-  let state = readState(cwd);
+  const loaded = safeReadState(cwd);
+  if (loaded.error) {
+    ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
+    return { ok: false };
+  }
+  let state = loaded.state;
   if (state && state.stage !== "DONE") {
     ctx.ui.notify(`Factory already has ${state.ticket.id} at ${state.stage}. Use /factory reset first.`, "warning");
     return { ok: false };
@@ -177,7 +186,213 @@ async function startTicket(args: string, ctx: ExtensionContext) {
   ctx.ui.setStatus("factory", `factory: ${state.stage}`);
   ctx.ui.notify(`Started ${state.ticket.id}: ${state.ticket.title}`, "info");
   ctx.ui.setWidget("factory", summary(state).split("\n"));
-  return { ok: true, text: buildKickoffPrompt(state, config) };
+  return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd)) };
+}
+
+function safeReadState(cwd: string) {
+  try {
+    return { state: readState(cwd), error: null as string | null };
+  } catch (error: any) {
+    return { state: null, error: String(error?.message || error) };
+  }
+}
+
+function availableModelIds(ctx: ExtensionContext) {
+  const registry = (ctx as any).modelRegistry;
+  const models = registry?.getAvailable?.() || [];
+  return models
+    .map((model: any) => `${model.provider}/${model.id}`)
+    .filter(Boolean)
+    .sort();
+}
+
+function doctorLines(ctx: ExtensionContext) {
+  const config = loadConfigFor(ctx.cwd);
+  const ego = egoAvailable();
+  const jev = resolveJevConfig(process.env, config.jev);
+  const models = availableModelIds(ctx);
+  const roles = roleEntries(config);
+  const missing = roles.filter((entry) => !models.includes(entry.model));
+  const loaded = safeReadState(ctx.cwd);
+  const pkg = packageInfo();
+  const vendor = vendoredInfo();
+
+  const stateText = loaded.error
+    ? `error — ${loaded.error}`
+    : loaded.state
+      ? `${loaded.state.stage}${loaded.state.tampered ? " (TAMPERED)" : ""}`
+      : "none";
+
+  return [
+    `package: ${pkg.name || "pi-software-factory"} @ ${pkg.version || "unknown"}`,
+    `state: ${stateText}`,
+    `ego: ${ego.available ? `${ego.version} (${ego.source})` : `MISSING — ${ego.reason}`}`,
+    `jev: ${jev.missing ? `MISSING (profile ${jev.profile})` : `${jev.profile} / ${jev.model}`}`,
+    `models: ${models.length} available; ${missing.length} role(s) unavailable`,
+    `vendor: ${vendor ? `${vendor.commit.slice(0, 12)} (${vendor.commitDate?.slice(0, 10) || "unknown"})` : "MISSING"}`,
+    ...(missing.length
+      ? ["", "Role models not found in this session:", ...missing.map((entry) => `- ${entry.role}: ${entry.model}`)]
+      : []),
+    "",
+    "Run /factory setup to fix the gaps.",
+  ];
+}
+
+async function pickModel(ctx: ExtensionContext, role: string, current: string | null) {
+  const ids = availableModelIds(ctx);
+  if (ids.length === 0) {
+    ctx.ui.notify("No models are available in this session. Run /login or /model first.", "warning");
+    return null;
+  }
+  const choice = await ctx.ui.select(`Model for ${role} (current: ${current || "none"})`, ids);
+  return choice || null;
+}
+
+async function pickRoleLoop(ctx: ExtensionContext) {
+  while (ctx.hasUI) {
+    const config = loadConfigFor(ctx.cwd);
+    const models = availableModelIds(ctx);
+    const entries = roleEntries(config);
+    const items = [
+      ...entries.map((entry) => `${entry.role} — ${entry.model}${models.includes(entry.model) ? "" : " (unavailable)"}`),
+      "Done",
+    ];
+    const selected = await ctx.ui.select("Factory role models", items);
+    if (!selected || selected === "Done") return;
+    const role = selected.split(" — ")[0];
+    const current = entries.find((entry) => entry.role === role)?.model || null;
+    const model = await pickModel(ctx, role, current);
+    if (!model) continue;
+    saveProjectConfig(ctx.cwd, { roles: { [role]: model } });
+    ctx.ui.notify(`${role} → ${model} saved to .factory/config.json`, "info");
+  }
+}
+
+async function setJevProfileMenu(ctx: ExtensionContext) {
+  const config = loadConfigFor(ctx.cwd);
+  const choice = await ctx.ui.select(`Jev profile (current: ${config.jev.profile})`, [
+    "auto",
+    "typesafe",
+    "opencode-zen",
+    "openrouter",
+    "vercel",
+  ]);
+  if (!choice) return;
+  saveProjectConfig(ctx.cwd, { jev: { profile: choice } });
+  ctx.ui.notify(`Jev profile → ${choice}`, "info");
+}
+
+async function settingsMenu(ctx: ExtensionContext) {
+  while (ctx.hasUI) {
+    const config = loadConfigFor(ctx.cwd);
+    const choice = await ctx.ui.select("Factory settings", [
+      `Jev profile: ${config.jev.profile}`,
+      `Jev model: ${config.jev.model || "(provider default)"}`,
+      `Jev gate: ${config.jev.enabled ? "on" : "off"}`,
+      `Ego required for UI: ${config.ego.requireForUiChanges ? "yes" : "no"}`,
+      `Test timeout: ${config.limits.testTimeoutMs} ms`,
+      "Role models",
+      "Show effective config",
+      "Reset project config",
+      "Close",
+    ]);
+
+    if (!choice || choice === "Close") return;
+
+    if (choice.startsWith("Jev profile")) {
+      await setJevProfileMenu(ctx);
+      continue;
+    }
+
+    if (choice.startsWith("Jev model")) {
+      const value = await ctx.ui.input("Jev model", "Leave blank for the provider default");
+      saveProjectConfig(ctx.cwd, { jev: { model: value?.trim() || null } });
+      ctx.ui.notify(value?.trim() ? `Jev model → ${value.trim()}` : "Jev model → provider default", "info");
+      continue;
+    }
+
+    if (choice.startsWith("Jev gate")) {
+      saveProjectConfig(ctx.cwd, { jev: { enabled: !config.jev.enabled } });
+      ctx.ui.notify(`Jev gate ${config.jev.enabled ? "off" : "on"}`, "info");
+      continue;
+    }
+
+    if (choice.startsWith("Ego required")) {
+      saveProjectConfig(ctx.cwd, { ego: { requireForUiChanges: !config.ego.requireForUiChanges } });
+      ctx.ui.notify(`Ego requirement ${config.ego.requireForUiChanges ? "off" : "on"}`, "info");
+      continue;
+    }
+
+    if (choice.startsWith("Test timeout")) {
+      const value = await ctx.ui.input("Test timeout in ms", String(config.limits.testTimeoutMs));
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed) || parsed < 1000) {
+        ctx.ui.notify("Timeout must be at least 1000 ms.", "error");
+        continue;
+      }
+      saveProjectConfig(ctx.cwd, { limits: { testTimeoutMs: parsed } });
+      ctx.ui.notify(`Test timeout → ${parsed} ms`, "info");
+      continue;
+    }
+
+    if (choice === "Role models") {
+      await pickRoleLoop(ctx);
+      continue;
+    }
+
+    if (choice === "Show effective config") {
+      const lines = JSON.stringify(config, null, 2).split("\n");
+      ctx.ui.setWidget("factory-settings", lines);
+      ctx.ui.notify(`Config: ${configPaths(ctx.cwd).project}`, "info");
+      continue;
+    }
+
+    if (choice === "Reset project config") {
+      const ok = await ctx.ui.confirm("Reset project config", "Delete .factory/config.json and fall back to package defaults?");
+      if (!ok) continue;
+      resetProjectConfig(ctx.cwd);
+      ctx.ui.notify("Project config removed.", "info");
+    }
+  }
+}
+
+async function setupWizard(ctx: ExtensionContext) {
+  const lines = doctorLines(ctx);
+  ctx.ui.setWidget("factory-setup", lines);
+  if (!ctx.hasUI) {
+    ctx.ui.notify(lines.join("\n"), "info");
+    return;
+  }
+  const choice = await ctx.ui.select("Factory setup", [
+    "Show checks",
+    "Pick role models",
+    "Set Jev profile",
+    "Open settings",
+    "Close",
+  ]);
+  if (!choice || choice === "Close" || choice === "Show checks") return;
+  if (choice === "Pick role models") return pickRoleLoop(ctx);
+  if (choice === "Set Jev profile") return setJevProfileMenu(ctx);
+  if (choice === "Open settings") return settingsMenu(ctx);
+}
+
+async function updateVendoredSkills(ctx: ExtensionContext, tail: string) {
+  const apply = tail.includes("--apply");
+  if (apply) {
+    const ok = await ctx.ui.confirm(
+      "Update vendored skills",
+      "Fetch Matt Pocock's upstream repo and overwrite the vendored skill directories?",
+    );
+    if (!ok) return;
+  }
+  const script = fileURLToPath(new URL("../../scripts/update-vendor.mjs", import.meta.url));
+  const result = await runShell(`node "${script}"${apply ? " --apply" : ""}`, ctx.cwd, 180000);
+  const output = `${result.stdout}${result.stderr}`.trim();
+  ctx.ui.setWidget("factory-update", output.split("\n"));
+  ctx.ui.notify(
+    result.exitCode === 0 ? "Vendored skills are current." : result.exitCode === 2 ? "Update available." : "Update check failed.",
+    result.exitCode === 0 ? "info" : "warning",
+  );
 }
 
 async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
@@ -191,21 +406,26 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
   }
 
   if (sub === "status") {
-    const state = readState(ctx.cwd);
-    const body = summary(state);
+    const loaded = safeReadState(ctx.cwd);
+    if (loaded.error) {
+      ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
+      return { action: "handled" as const };
+    }
+    const body = summary(loaded.state);
     ctx.ui.setWidget("factory", body.split("\n"));
-    ctx.ui.notify(state ? `Factory: ${state.stage}` : "Factory: no active ticket", "info");
+    ctx.ui.notify(loaded.state ? `Factory: ${loaded.state.stage}` : "Factory: no active ticket", "info");
     return { action: "handled" as const };
   }
 
   if (sub === "reset") {
-    const state = readState(ctx.cwd);
-    if (!state) {
+    const loaded = safeReadState(ctx.cwd);
+    const state = loaded.state;
+    if (!state && !loaded.error) {
       ctx.ui.notify("No active factory ticket.", "info");
       return { action: "handled" as const };
     }
     if (ctx.hasUI) {
-      const ok = await ctx.ui.confirm("Reset factory", `Abandon ${state.ticket.id} at ${state.stage}?`);
+      const ok = await ctx.ui.confirm("Reset factory", `Abandon ${state?.ticket?.id || "the current state"}?`);
       if (!ok) return { action: "handled" as const };
     }
     resetState(ctx.cwd);
@@ -216,7 +436,12 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
   }
 
   if (sub === "verify") {
-    const state = readState(ctx.cwd);
+    const loaded = safeReadState(ctx.cwd);
+    if (loaded.error) {
+      ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
+      return { action: "handled" as const };
+    }
+    const state = loaded.state;
     if (!state) {
       ctx.ui.notify("No active factory ticket.", "error");
       return { action: "handled" as const };
@@ -234,10 +459,42 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
     return { action: "transform" as const, text: lines.join("\n") };
   }
 
+  if (sub === "settings") {
+    await settingsMenu(ctx);
+    return { action: "handled" as const };
+  }
+
+  if (sub === "setup") {
+    await setupWizard(ctx);
+    return { action: "handled" as const };
+  }
+
+  if (sub === "doctor") {
+    const lines = doctorLines(ctx);
+    ctx.ui.setWidget("factory-doctor", lines);
+    ctx.ui.notify(lines[0] || "Factory doctor", "info");
+    return { action: "handled" as const };
+  }
+
+  if (sub === "roles") {
+    await pickRoleLoop(ctx);
+    return { action: "handled" as const };
+  }
+
+  if (sub === "update") {
+    await updateVendoredSkills(ctx, tail);
+    return { action: "handled" as const };
+  }
+
   const help = [
     "/factory fix <description> — start a gated bug-fix loop",
     "/factory status — show stage, evidence, next action",
     "/factory verify — run test and browser verification",
+    "/factory setup — walk through ego, Jev, and role models",
+    "/factory settings — edit project settings",
+    "/factory roles — pick a model for each role",
+    "/factory doctor — check ego, Jev, models, state, vendor",
+    "/factory update [--apply] — check or update vendored skills",
     "/factory reset — clear the current ticket",
     "/factory help — this list",
     "",
@@ -252,7 +509,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
   pi.registerCommand("factory", {
     description: "Gated bug-fix loop: spec, failing test, fix, verify, review, retro",
     getArgumentCompletions: (prefix) => {
-      const subcommands = ["fix", "status", "reset", "help", "verify"];
+      const subcommands = ["fix", "status", "reset", "help", "verify", "setup", "settings", "roles", "doctor", "update"];
       return subcommands
         .filter((item) => item.startsWith(prefix.trim()))
         .map((item) => ({ value: item, label: item }));
@@ -266,13 +523,6 @@ export default function factoryExtension(pi: ExtensionAPI) {
         pi.sendUserMessage(result.text, { deliverAs: "followUp" });
       }
     },
-  });
-
-  pi.on("input", async (event, ctx) => {
-    if (event.source === "extension") return;
-    const text = String(event.text || "").trim();
-    if (!/^\/factory(\s|$)/.test(text)) return;
-    return handleFactoryCommand(text, ctx);
   });
 
   pi.registerTool({
@@ -344,6 +594,8 @@ export default function factoryExtension(pi: ExtensionAPI) {
         const acceptance = (params.acceptance || []).map((item) => item.trim()).filter(Boolean);
         if (acceptance.length === 0) return text("set_spec requires at least one acceptance criterion.");
         if (!params.testCommand) return text("set_spec requires testCommand, for example `npm test`.");
+        const commandVerdict = validateTestCommand(params.testCommand);
+        if (!commandVerdict.ok) return text(commandVerdict.reason);
 
         state.spec.acceptance = acceptance;
         state.spec.testCommand = params.testCommand;
@@ -362,6 +614,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
         const command = state.spec.testCommand;
         if (!command) return text("No testCommand recorded. Call set_spec first.");
 
+        const config = loadConfigFor(cwd);
         const result = await runShell(command, cwd, config.limits?.testTimeoutMs || 120000);
         const log = saveLog(cwd, state.stage.toLowerCase(), command, result);
         const evidence = {
@@ -411,6 +664,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
         if (!state.evidence.greenTest || state.evidence.greenTest.status !== "passed") {
           return text("No passing test evidence. Run run_test in FIX first.");
         }
+        const config = loadConfigFor(cwd);
         if (state.spec.ui && config.ego?.requireForUiChanges) {
           return text("This is a UI change. Use record_browser with a screenshot instead.");
         }
@@ -470,12 +724,13 @@ export default function factoryExtension(pi: ExtensionAPI) {
 
       if (params.action === "record_review") {
         if (state.stage !== "REVIEW") return text(`record_review requires REVIEW, current stage is ${state.stage}.`);
-        const verdict = validateArtifact(params.path || ".factory/review.md", "Review", cwd);
-        if (!verdict.ok) return text(`${verdict.reason}\nWrite the review to .factory/review.md first.`);
+        const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd);
+        if (!verdict.ok) return text(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
 
         const gate = await jevGate(state, cwd, "review");
         state.evidence.review = {
           path: relativeToCwd(verdict.path, cwd),
+          verdict: verdict.verdict || "PASS",
           jev: gate.choice || (gate.skipped ? "skipped" : "unknown"),
           at: now(),
         };
@@ -490,7 +745,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
 
       if (params.action === "record_retro") {
         if (state.stage !== "RETRO") return text(`record_retro requires RETRO, current stage is ${state.stage}.`);
-        const verdict = validateArtifact(params.path || ".factory/retro.md", "Retro", cwd);
+        const verdict = validateRetroArtifact(params.path || ".factory/retro.md", cwd);
         if (!verdict.ok) return text(`${verdict.reason}\nWrite the retro to .factory/retro.md first.`);
         state.evidence.retro = {
           path: relativeToCwd(verdict.path, cwd),
@@ -510,11 +765,11 @@ export default function factoryExtension(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
     if (isToolCallEventType("bash", event)) {
       const command = String((event.input as any)?.command || "");
-      if (/\.factory[\\/]state\.json/i.test(command)) {
+      if (/\.factory[\\/](state|config)\.json/i.test(command)) {
         return {
           block: true,
           reason:
-            "Factory gate: .factory/state.json is managed by the factory_state tool. Do not read, write, move, or delete it with bash.",
+            "Factory gate: .factory/state.json and .factory/config.json are managed by the harness. Do not read, write, move, or delete them with bash.",
         };
       }
       return;
@@ -523,30 +778,50 @@ export default function factoryExtension(pi: ExtensionAPI) {
     const input = event.input as any;
     const filePath = input?.path ?? input?.file_path ?? input?.filePath;
     if (!filePath) return;
-    const state = readState(ctx.cwd);
-    const verdict = checkEditAllowed(state, filePath, ctx.cwd);
+    const loaded = safeReadState(ctx.cwd);
+    if (loaded.error) {
+      return {
+        block: true,
+        reason: `Factory gate: state is unreadable (${loaded.error}). Run /factory reset.`,
+      };
+    }
+    const verdict = checkEditAllowed(loaded.state, filePath, ctx.cwd);
     if (!verdict.allow) {
       return { block: true, reason: verdict.reason };
     }
   });
 
   pi.on("before_agent_start", async (_event, ctx) => {
-    const state = readState(ctx.cwd);
-    if (!state) return;
+    const loaded = safeReadState(ctx.cwd);
+    if (loaded.error) {
+      return {
+        message: {
+          customType: "factory-state",
+          content: `Factory state is unreadable: ${loaded.error}. Stop and ask the user to run /factory reset.`,
+          display: false,
+        },
+      };
+    }
+    if (!loaded.state) return;
     return {
       message: {
         customType: "factory-state",
-        content: buildContextMessage(state),
+        content: buildContextMessage(loaded.state),
         display: false,
       },
     };
   });
 
   pi.on("session_start", async (_event, ctx) => {
-    const state = readState(ctx.cwd);
-    if (state) {
-      ctx.ui.setStatus("factory", `factory: ${state.stage}`);
-      ctx.ui.setWidget("factory", summary(state).split("\n"));
+    const loaded = safeReadState(ctx.cwd);
+    if (loaded.error) {
+      ctx.ui.setStatus("factory", "factory: state error");
+      ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
+      return;
+    }
+    if (loaded.state) {
+      ctx.ui.setStatus("factory", `factory: ${loaded.state.stage}`);
+      ctx.ui.setWidget("factory", summary(loaded.state).split("\n"));
     }
   });
 }

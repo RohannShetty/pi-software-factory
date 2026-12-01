@@ -7,7 +7,7 @@ unglamorous parts. The harness is a Pi package, not a fork. It adds a state
 machine, a tool, commands, and a vendored procedure layer from Matt Pocock's
 skills.
 
-## Non-goals for v0.1
+## Non-goals for v0.2
 
 - A remote orchestrator, queue, or disposable runners.
 - Auto-merge or auto-deploy.
@@ -123,6 +123,32 @@ Vendored unmodified under `skills/vendor/mattpocock/` at commit
 Our `factory-fix` skill is a thin wrapper: it supplies the gate order and calls
 the upstream procedures. We do not edit upstream files.
 
+## Settings and setup
+
+`/factory setup` is the first-run walkthrough: it checks ego, Jev, and every role
+model, then offers the role picker. `/factory doctor` prints the same checks at
+any time. `/factory settings` writes `.factory/config.json`, which overrides
+package and global config. `/factory roles` opens a model picker backed by
+`ctx.modelRegistry.getAvailable()`.
+
+Config layers, lowest priority first:
+
+1. package `factory.config.json`
+2. `~/.pi/agent/factory/config.json`
+3. project `.factory/config.json`
+
+`.factory/config.json` is harness-managed. Direct writes from `edit`, `write`, or
+`bash` are blocked, because changing it could weaken a gate.
+
+## Updating
+
+Vendored skills are copies, not a live dependency. `/factory update` compares the
+vendored commit with upstream; `/factory update --apply` clones, copies the
+selected directories, and rewrites `VENDORED.json`.
+
+Package updates depend on install type: local path means `git pull`, git/npm
+means `pi update --extensions`. An exact npm pin does not move.
+
 ## Brakes
 
 Matt's factory model names three brakes. v0.1 has all three:
@@ -150,28 +176,34 @@ a human.
 | ego-browser missing | Verification reports the missing dependency; no false pass |
 | Agent claims done without evidence | State machine has no path to DONE without artifacts |
 
-## Acceptance criteria for v0.1
+## Acceptance criteria for v0.2
 
-1. `npm test` passes 27 unit and integration tests.
+1. `npm test` passes 33 unit and integration tests.
 2. The extension loads through Pi's jiti loader and registers the command, tool,
-   input handler, and hooks.
+   and hooks.
 3. A full loop on the sandbox bug reaches DONE using only the tool, with no LLM.
 4. A live Jev call from the TypeSafe profile returns a typed answer.
 5. A live Pi RPC run on the sandbox reached DONE with 7 `factory_state` calls, a
-   signed state file, and the full stage history, using
-   `opencode-go/deepseek-v4.1-flash`.
-6. The sandbox's own tests fail before the fix and pass after it.
-7. The package manifest lists the extension, prompts, and 20 skills, and every
+   signed state file, a structured `Verdict: PASS` review, and a recorded retro,
+   using `opencode-go/deepseek-v4.1-flash` in 119 seconds.
+6. ego(lite) opened the sandbox, captured a 10,496-byte PNG, and the gate accepted
+   it; a text file renamed to `.png` was rejected.
+7. The sandbox's own tests fail before the fix and pass after it.
+8. The package manifest lists the extension, prompts, and 21 skills, and every
    vendored skill is unmodified.
+9. `/factory doctor`, `/factory settings`, and `/factory setup` resolve without
+   throwing in a mock UI.
+10. `/factory update --check` compares the vendored commit with upstream.
 
-## v0.2 candidates
+## v0.3 candidates
 
 - Hard cap on fix attempts and escalation.
 - `git diff` guard: reject test deletions, skips, and weakened assertions.
-- Make the review stage wait for synchronous subagent results; a live run
-  stopped at REVIEW after launching a subagent, which is correct gating but a
-  poor stopping point.
+- Optional independent reviewer: run `code-review` in a separate process only when
+  the user asks for it, never as the default.
 - Parallel lanes in separate git worktrees.
 - A PR task and a GitHub Actions trigger.
 - Cost and token rollup per run.
 - Disposable runner mode (container or microVM).
+- Package a signed release and publish to npm or a git tag so
+  `pi update --extensions` can move it.

@@ -34,6 +34,12 @@ Then, inside a repository:
 |---|---|
 | `/factory fix <description>` | Starts one bug-fix loop |
 | `/factory status` | Shows stage, spec, evidence, next action |
+| `/factory setup` | Walkthrough: ego, Jev, role models |
+| `/factory settings` | Edit project settings |
+| `/factory roles` | Pick a model for each role |
+| `/factory doctor` | Check package, state, ego, Jev, models, vendor |
+| `/factory update [--apply]` | Check or update vendored skills |
+| `/factory verify` | Run test and browser verification |
 | `/factory reset` | Clears the current ticket |
 | `/factory help` | Lists commands and gates |
 
@@ -43,8 +49,9 @@ Then, inside a repository:
 2. **RED_TEST** — the test must fail before source edits are allowed.
 3. **FIX** — source edits allowed; the test must pass to advance.
 4. **VERIFY** — test evidence required; browser evidence required for UI changes.
-5. **REVIEW** — an independent review file must exist and have no blocking findings.
-6. **RETRO** — a retro file must exist.
+5. **REVIEW** — `.factory/review.md` must contain `## Standards`, `## Spec`, and
+   `Verdict: PASS`.
+6. **RETRO** — `.factory/retro.md` must name the root cause and the prevention.
 
 Jev is used as a typed judge at the evidence and review gates. If Jev is not
 configured or is unreachable, the gate records `skipped` and falls back to the
@@ -75,26 +82,78 @@ The `factory-verify` skill drives [ego(lite)](https://lite.ego.app/) through the
 acceptance flow, and records a screenshot path plus console notes. The harness
 does not handle passwords or OTPs.
 
+`ego-browser` does not have to be on PATH. The package checks `EGO_BROWSER_PATH`
+and the standard Windows install location
+(`C:\Program Files\Citro Labs\ego lite\Application\*\ego-browser.exe`). Run
+`/factory doctor` to see what it found.
+
+## Settings
+
+Project settings live in `.factory/config.json` and override package defaults:
+
+```json
+{
+  "jev": { "profile": "typesafe", "model": "jev-latest", "enabled": true },
+  "ego": { "requireForUiChanges": true },
+  "limits": { "testTimeoutMs": 120000 },
+  "roles": { "worker": "opencode-go/deepseek-v4.1-flash" }
+}
+```
+
+Use `/factory settings` and `/factory roles` rather than editing by hand. Global
+settings live at `~/.pi/agent/factory/config.json`.
+
 ## Matt Pocock skills
 
 The package vendors Matt Pocock's upstream skills unmodified under
 `skills/vendor/mattpocock/` (MIT, commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643`).
 `factory-fix` is a thin wrapper around `diagnosing-bugs`, `tdd`, `code-review`,
 `retro`, and the `software-factory` vocabulary. See
-`skills/vendor/mattpocock/README.md` for provenance and the update procedure.
+`skills/vendor/mattpocock/README.md` for provenance.
+
+Check for upstream changes:
+
+```text
+/factory update
+```
+
+Apply them:
+
+```text
+/factory update --apply
+```
+
+The update script clones upstream, copies the selected skill directories, and
+rewrites `VENDORED.json` with the new commit. It does not touch your wrapper
+skills.
+
+## Package updates
+
+How the package itself updates depends on how it was installed:
+
+| Install | Update |
+|---|---|
+| Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
+| Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
+| npm (`pi install npm:pi-software-factory@1.2.3`) | `pi update --extensions`; exact pins do not move |
+
+Vendored skills are copies, not a live dependency. They update only when you run
+`/factory update --apply` and commit the result.
 
 ## Design
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the stage machine, service slots,
-failure modes, and v0.2 candidates. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for
-the live run that reached DONE and the bypass it exposed.
+failure modes, and v0.2 candidates. See [docs/AUDIT.md](docs/AUDIT.md) for the
+hardcore audit, fixed findings, and open risks. See
+[docs/EVIDENCE.md](docs/EVIDENCE.md) for the live run that reached DONE and the
+bypass it exposed.
 
 ## State
 
 State lives in `.factory/state.json` in the target repository. Evidence logs and
 review/retro files live under `.factory/`.
 
-## Limitations in v0.1
+## Limitations in v0.2
 
 - The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
   write source files; read the diff before approving. `.factory/state.json` is
@@ -104,3 +163,7 @@ review/retro files live under `.factory/`.
 - Jev gates are advisory when no key is configured.
 - `/factory fix` needs an interactive or RPC session. Print mode exits before a
   follow-up turn can start.
+- The vendored skills update only through `/factory update --apply`; they are not
+  a live dependency.
+- The HMAC key lives on the same machine as the agent. It prevents accidental
+  edits and blind forgery, not a determined local process.
