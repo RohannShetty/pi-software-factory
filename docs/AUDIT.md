@@ -100,7 +100,7 @@ and rewrites `VENDORED.json`. Package updates depend on install type:
 ## Verification run
 
 ```text
-npm test                         43 pass, 0 fail
+npm test                         44 pass, 0 fail
 /factory update                  vendored == upstream
 ego-browser live                 PNG 10,496 bytes, snapshot showed $7 bug
 live RPC /factory fix            DONE, signed, 7 factory_state calls, 119s

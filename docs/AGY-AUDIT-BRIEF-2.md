@@ -10,7 +10,7 @@ brief. Do independent live-web research. Return a markdown audit.
 - npm name: `pi-software-factory-gated`
 - Current release: v0.4.0 (tag), current main: post-v0.4.0 self-review
 - Host: Pi 1.7.0, Windows 11, Node 22+
-- Tests: 43/43 pass
+- Tests: 44/44 pass
 - Live v0.4.0 run: DONE in 76s, signed state, baseSha captured, 0 fix attempts
 - Previous AGY audit: `docs/AGY-AUDIT.md`
 

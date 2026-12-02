@@ -126,10 +126,15 @@ async function jevGate(
       ticket: state.ticket,
       acceptance: state.spec.acceptance,
       stage: state.stage,
-      evidence: state.evidence,
+      test: state.evidence.greenTest
+        ? {
+            status: state.evidence.greenTest.status,
+            command: state.evidence.greenTest.command,
+            exitCode: state.evidence.greenTest.exitCode,
+          }
+        : null,
       review: context.review || null,
       browser: context.browser || state.evidence.browser || null,
-      cwd,
     },
     questions: questions as any,
     config: jevConfig as any,
@@ -158,6 +163,9 @@ async function jevGate(
   if (kind === "browser") {
     const answer = result.answers?.evidence;
     const choice = answer?.type === "choice" ? answer.choice : null;
+    if (choice !== "sufficient" && choice !== "insufficient") {
+      return { ok: false, reason: "Jev returned no valid browser choice; fail closed." };
+    }
     if (choice === "insufficient" && config.jev.gateOnInsufficientEvidence) {
       return { ok: false, reason: "Jev judged the browser evidence insufficient." };
     }
@@ -166,6 +174,9 @@ async function jevGate(
 
   const answer = result.answers?.blocking;
   const choice = answer?.type === "choice" ? answer.choice : null;
+  if (choice !== "none" && choice !== "minor" && choice !== "blocking") {
+    return { ok: false, reason: "Jev returned no valid review choice; fail closed." };
+  }
   if (choice === "blocking") {
     return { ok: false, reason: "Jev judged the review contains a blocking finding." };
   }
@@ -520,10 +531,14 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
       if (!ok) return { action: "handled" as const };
     }
     const state = loaded.state;
+    state.spec.planVersion = Number(state.spec.planVersion || 1) + 1;
     state.spec.acceptance = [];
     state.spec.testCommand = "";
     state.spec.verifyCommand = "";
-    advance(state, "SPEC", "Replanned after block");
+    state.spec.ui = false;
+    state.evidence.redTest = null;
+    state.evidence.greenTest = null;
+    advance(state, "SPEC", `Replanned after block (plan v${state.spec.planVersion})`);
     writeState(ctx.cwd, state);
     return { action: "transform" as const, text: buildKickoffPrompt(state, loadConfigFor(ctx.cwd)) };
   }
@@ -684,17 +699,20 @@ export default function factoryExtension(pi: ExtensionAPI) {
       "Never claim verification without recording evidence through factory_state.",
     ],
     parameters: Type.Object({
-      action: Type.Union([
-        Type.Literal("status"),
-        Type.Literal("start"),
-        Type.Literal("set_spec"),
-        Type.Literal("run_test"),
-        Type.Literal("record_verify"),
-        Type.Literal("record_browser"),
-        Type.Literal("record_review"),
-        Type.Literal("record_retro"),
-        Type.Literal("reset"),
-      ]),
+      action: Type.Unsafe<string>({
+        type: "string",
+        enum: [
+          "status",
+          "start",
+          "set_spec",
+          "run_test",
+          "record_verify",
+          "record_browser",
+          "record_review",
+          "record_retro",
+          "reset",
+        ],
+      }),
       title: Type.Optional(Type.String()),
       description: Type.Optional(Type.String()),
       acceptance: Type.Optional(Type.Array(Type.String())),
@@ -755,8 +773,10 @@ export default function factoryExtension(pi: ExtensionAPI) {
           state.spec.timeoutMs = timeout;
         }
         state.spec.ui = Boolean(params.ui);
-        state.spec.baseSha = currentHead(cwd);
-        state.spec.baselineDirty = dirtyFiles(cwd);
+        if (!state.spec.baseSha) {
+          state.spec.baseSha = currentHead(cwd);
+          state.spec.baselineDirty = dirtyFiles(cwd);
+        }
         if (state.stage === "TRIAGE") advance(state, "SPEC", "Acceptance criteria recorded");
         advance(state, "RED_TEST", "Ready for a failing test");
         writeState(cwd, state);
@@ -771,10 +791,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
         if (!command) return text("No testCommand recorded. Call set_spec first.");
 
         const config = loadConfigFor(cwd);
-        const timeoutMs =
-          Number(params.timeoutMs) > 0
-            ? Number(params.timeoutMs)
-            : state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
+        const timeoutMs = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
         const result = await runShell(command, cwd, timeoutMs);
         const log = saveLog(cwd, state.stage.toLowerCase(), command, result);
         const analysis = analyzeTestOutput(command, result);
@@ -784,18 +801,39 @@ export default function factoryExtension(pi: ExtensionAPI) {
           status: result.exitCode === 0 ? "passed" : "failed",
           timedOut: result.timedOut,
           zeroTests: analysis.zeroTests,
+          planVersion: Number(state.spec.planVersion || 1),
           log,
           at: now(),
         };
 
         if (analysis.commandError || analysis.timedOut) {
+          const envFailures = Array.isArray(state.evidence.envFailures) ? state.evidence.envFailures : [];
+          envFailures.push(evidence);
+          state.evidence.envFailures = envFailures;
           state.evidence.lastEnvFailure = evidence;
+          const planVersion = Number(state.spec.planVersion || 1);
+          const currentEnvFailures = envFailures.filter((item: any) => item.planVersion === planVersion);
+          const maxEnvFailures = Number(config.limits?.maxEnvFailures || 3);
+          if (currentEnvFailures.length >= maxEnvFailures) {
+            advance(state, "BLOCKED", `Max environment failures reached (${maxEnvFailures})`);
+            writeState(cwd, state);
+            return text(
+              [
+                `${summary(state)}`,
+                "",
+                `Blocked after ${currentEnvFailures.length} environment failures on plan v${planVersion}.`,
+                "Fix the test command or environment, then run /factory replan.",
+                `Log: ${log}`,
+                tail(result.stdout + result.stderr),
+              ].join("\n"),
+            );
+          }
           writeState(cwd, state);
           return text(
             [
               analysis.timedOut
-                ? `Test command timed out after ${timeoutMs} ms. This is an environment/timeout failure, not a code-fix attempt.`
-                : "Test command did not run (missing binary or shell error). This is an environment failure, not a code-fix attempt.",
+                ? `Test command timed out after ${timeoutMs} ms. Environment failure ${currentEnvFailures.length}/${maxEnvFailures}; not a code-fix attempt.`
+                : `Test command did not run (missing binary or shell error). Environment failure ${currentEnvFailures.length}/${maxEnvFailures}; not a code-fix attempt.`,
               `Log: ${log}`,
               tail(result.stdout + result.stderr),
             ].join("\n"),
@@ -841,9 +879,12 @@ export default function factoryExtension(pi: ExtensionAPI) {
           );
         }
         if (result.exitCode !== 0) {
-          const attempts = Array.isArray(state.evidence.fixAttempts) ? state.evidence.fixAttempts : [];
-          attempts.push({ ...evidence, summary: tail(result.stdout + result.stderr, 800) });
-          state.evidence.fixAttempts = attempts;
+          const planVersion = Number(state.spec.planVersion || 1);
+          const allAttempts = Array.isArray(state.evidence.fixAttempts) ? state.evidence.fixAttempts : [];
+          const attempts = allAttempts.filter((item: any) => Number(item.planVersion || 1) === planVersion);
+          const attempt = { ...evidence, planVersion, summary: tail(result.stdout + result.stderr, 800) };
+          attempts.push(attempt);
+          state.evidence.fixAttempts = [...allAttempts, attempt];
           const maxAttempts = Number(config.limits?.maxFixAttempts || 3);
           if (attempts.length >= maxAttempts) {
             advance(state, "BLOCKED", `Max fix attempts reached (${maxAttempts})`);
@@ -957,6 +998,53 @@ export default function factoryExtension(pi: ExtensionAPI) {
         const verdict = validateBrowserEvidence({ url: params.url, screenshot: params.screenshot }, cwd);
         if (!verdict.ok) return text(verdict.reason);
 
+        const config = loadConfigFor(cwd);
+        const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
+        const tampering = testTampering(cwd, state.spec.baseSha, changed);
+        if (tampering.length > 0) {
+          state.evidence.testTampering = tampering;
+          writeState(cwd, state);
+          return text(
+            [
+              "Rejected: the diff weakens or deletes tests.",
+              ...tampering.map((finding) => `- ${finding}`),
+              "",
+              "Restore the test coverage before recording browser evidence.",
+            ].join("\n"),
+          );
+        }
+        state.evidence.changedFiles = changed;
+
+        if (state.spec.verifyCommand) {
+          const verifyTimeout = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
+          const verify = await runShell(state.spec.verifyCommand, cwd, verifyTimeout);
+          const verifyLog = saveLog(cwd, "verify-browser", state.spec.verifyCommand, verify);
+          const verifyAnalysis = analyzeTestOutput(state.spec.verifyCommand, verify);
+          state.evidence.commandVerify = {
+            command: state.spec.verifyCommand,
+            exitCode: verify.exitCode,
+            status: verify.exitCode === 0 ? "passed" : "failed",
+            zeroTests: verifyAnalysis.zeroTests,
+            commandError: verifyAnalysis.commandError,
+            log: verifyLog,
+            at: now(),
+          };
+          if (verify.exitCode !== 0 || verifyAnalysis.zeroTests || verifyAnalysis.commandError) {
+            writeState(cwd, state);
+            return text(
+              [
+                verifyAnalysis.zeroTests
+                  ? "Verification command ran zero tests."
+                  : verifyAnalysis.commandError
+                    ? "Verification command did not run (missing binary or shell error)."
+                    : `Verification command failed (exit ${verify.exitCode}).`,
+                `Log: ${verifyLog}`,
+                tail(verify.stdout + verify.stderr),
+              ].join("\n"),
+            );
+          }
+        }
+
         const gate = await jevGate(state, cwd, "browser", {
           browser: { url: params.url, screenshot: relativeToCwd(verdict.path, cwd), notes: params.notes || "" },
         });
@@ -992,18 +1080,18 @@ export default function factoryExtension(pi: ExtensionAPI) {
               .join("\n\n"),
           },
         });
-        const followUps = createFollowUpTickets(cwd, verdict.followUps || []);
         state.evidence.review = {
           path: relativeToCwd(verdict.path, cwd),
           verdict: verdict.verdict || "PASS",
           jev: gate.choice || (gate.skipped ? "skipped" : "unknown"),
-          followUps,
+          followUps: [],
           at: now(),
         };
         if (!gate.ok) {
           writeState(cwd, state);
           return text(gate.reason);
         }
+        (state.evidence.review as any).followUps = createFollowUpTickets(cwd, (verdict as any).followUps || []);
         advance(state, "RETRO", "Review recorded");
         writeState(cwd, state);
         return text(`${summary(state)}\n\nReview recorded. Write .factory/retro.md, then call record_retro.`);
@@ -1031,11 +1119,11 @@ export default function factoryExtension(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
     if (isToolCallEventType("bash", event)) {
       const command = String((event.input as any)?.command || "");
-      if (/\.factory[\\/](state|config)\.json/i.test(command)) {
+      if (/\.factory[\\/](state|config)\.json|\.pi[\\/]agent[\\/]factory[\\/]secret|FACTORY_SECRET_FILE/i.test(command)) {
         return {
           block: true,
           reason:
-            "Factory gate: .factory/state.json and .factory/config.json are managed by the harness. Do not read, write, move, or delete them with bash.",
+            "Factory gate: state/config and the HMAC secret are harness-owned. Do not read, write, move, or delete them with bash.",
         };
       }
       return;
@@ -1069,6 +1157,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
       };
     }
     if (!loaded.state) return;
+    if (loaded.state.stage === "DONE") return;
     return {
       message: {
         customType: "factory-state",

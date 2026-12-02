@@ -21,6 +21,7 @@
   },
   "limits": {
     "testTimeoutMs": 300000,
-    "maxFixAttempts": 3
+    "maxFixAttempts": 3,
+    "maxEnvFailures": 3
   }
 }

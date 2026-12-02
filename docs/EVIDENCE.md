@@ -4,8 +4,8 @@
 
 ```text
 $ cd D:/github_softwares/pi-software-factory && npm test
-tests 43
-pass 43
+tests 44
+pass 44
 fail 0
 ```
 
@@ -154,3 +154,21 @@ elapsed: 76s
 The baseline diff and retry cap did not break the happy path. The zero-test and
 Jev payload paths are covered by unit tests; the retry cap and `/factory replan`
 are covered by the host integration test.
+
+## 10. v0.4.1 live run
+
+After the AGY audit #2 correctness patch:
+
+```text
+model: opencode-go/deepseek-v4.1-flash
+tools: factory_state x6, edit x2, write x2, read x6, bash x3, ls x1, find x1, grep x1
+stage: DONE
+state: signed
+planVersion: 1
+fixAttempts: 0
+changedFiles: src/cart.js, test/cart.test.js
+elapsed: 70s
+```
+
+The stricter browser/VERIFY, Jev-choice, git, and test-output paths did not block
+the happy path.

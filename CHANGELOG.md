@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.1] - 2026-12-02
+
+Critical correctness patch from AGY audit #2.
+
+- `/factory replan` now uses `planVersion`; attempts are scoped per plan, the
+  baseline `baseSha` is immutable, and a new plan starts with a clean attempt
+  count.
+- `record_browser` now runs the same `changedFiles`, `testTampering`, and
+  `verifyCommand` checks as `record_verify`.
+- `jevGate` rejects missing/invalid choices and no longer treats an empty
+  `answers` object as success. Follow-up tickets are created only after the gate
+  passes.
+- `lib/git.js`: `--no-renames`, `--relative`, staged fallback when `HEAD` is
+  unborn, untracked test scanning, rename/copy parsing.
+- Test-output guard covers pytest 2/4, unittest 0, Mocha 0 passing, RSpec 0
+  examples, Jest 0 total, Deno no modules, all-skipped runs, and more masked
+  commands.
+- `envFailures` cap (3) so timeouts/missing binaries cannot loop forever;
+  `run_test` no longer accepts a per-call timeout override.
+- `factory_state.action` uses a plain string enum schema for Gemini/strict
+  providers.
+- DONE tickets no longer inject context; state/config writes use unique temp
+  files and rename; HMAC secret path is blocked in bash.
+
 ## [0.4.0] - 2026-12-01
 
 - Retry cap: `limits.maxFixAttempts` now counts failed FIX runs, adds a

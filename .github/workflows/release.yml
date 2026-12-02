@@ -23,9 +23,9 @@ jobs:
       - run: npm pack
       - name: Publish to npm
         if: env.NODE_AUTH_TOKEN != ''
-        continue-on-error: true
         run: npm publish --access public
       - name: Create GitHub release
+        if: always()
         run: gh release create "$GITHUB_REF_NAME" pi-software-factory-*.tgz --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

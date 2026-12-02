@@ -82,7 +82,7 @@ violate the current stage, and blocks `bash` commands that touch
 `.factory/state.json` or `.factory/config.json`. Other shell writes are not fully
 mediated in v0.4; a
 determined agent could still edit source through `bash` during RED_TEST. This is
-documented as a known limitation and is the first v0.4.1 hardening item.
+documented as a known limitation and is the first v0.4.2 hardening item.
 
 ## Why Jev
 
@@ -180,7 +180,7 @@ a human.
 
 ## Acceptance criteria for v0.4.0
 
-1. `npm test` passes 43 unit and integration tests.
+1. `npm test` passes 44 unit and integration tests.
 2. The extension loads through Pi's jiti loader and registers the command, tool,
    and hooks.
 3. A full loop on the sandbox bug reaches DONE using only the tool, with no LLM.
@@ -205,9 +205,11 @@ The independent audit changed the sequence. See [ROADMAP.md](ROADMAP.md) and
 - **v0.4.0** — tighten the single loop: retry cap + `BLOCKED` + `/factory replan`,
   zero-test guard, baseline diff, Jev review payload, expanded test-command
   guard.
-- **v0.4.1** — risk tiers (`contained`/`wide`/`irreversible`) and an independent
+- **v0.4.1** — AGY audit #2 correctness patch: `planVersion`, browser VERIFY
+  checks, strict Jev choices, git/test-output hardening, env-failure cap.
+- **v0.4.2** — risk tiers (`contained`/`wide`/`irreversible`) and an independent
   gate in a fresh subprocess or human approval.
-- **v0.4.2** — curated, bounded learning edge (`CONSTRAINTS.md`, max 30 rules).
+- **v0.4.3** — curated, bounded learning edge (`CONSTRAINTS.md`, max 30 rules).
 - **v0.5** — read-only parallel scouts only.
 - **v1.0** — parallel writers/worktrees only if metrics demand it.
 

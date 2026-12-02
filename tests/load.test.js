@@ -349,6 +349,18 @@ hostTest("blocks after max fix attempts and replan preserves the attempt log", a
     const replanned = readState(cwd);
     assert.equal(replanned.stage, "SPEC");
     assert.equal(replanned.evidence.fixAttempts.length, 3);
+
+    await invoke({
+      action: "set_spec",
+      acceptance: ["the failing test stays failing"],
+      testCommand: "npm test",
+      verifyCommand: "npm test",
+      timeoutMs: 60000,
+    });
+    await invoke({ action: "run_test" }); // red on the new plan
+    const newPlanAttempt = await invoke({ action: "run_test" }); // first FIX failure on plan v2
+    assert.equal(readState(cwd).stage, "FIX");
+    assert.match(newPlanAttempt.content[0].text, /attempt 1\/3/);
   } finally {
     delete process.env.FACTORY_JEV_DISABLED;
     rmSync(cwd, { recursive: true, force: true });

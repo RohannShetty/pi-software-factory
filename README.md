@@ -19,13 +19,13 @@ for UI changes, browser evidence.
 Git, pinned:
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.4.0
+pi install git:github.com/RohannShetty/pi-software-factory@v0.4.1
 ```
 
 npm:
 
 ```bash
-pi install npm:pi-software-factory-gated@0.4.0
+pi install npm:pi-software-factory-gated@0.4.1
 ```
 
 Local checkout:
@@ -164,7 +164,7 @@ How the package itself updates depends on how it was installed:
 |---|---|
 | Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
 | Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
-| npm (`pi install npm:pi-software-factory-gated@0.4.0`) | `pi update --extensions`; exact pins do not move |
+| npm (`pi install npm:pi-software-factory-gated@0.4.1`) | `pi update --extensions`; exact pins do not move |
 
 Vendored skills are copies, not a live dependency. They update only when you run
 `/factory update --apply` and commit the result.
@@ -204,7 +204,7 @@ and the agent is told to run `/factory init` before inventing domain language.
 - [SECURITY.md](SECURITY.md)
 - [docs/RELEASING.md](docs/RELEASING.md)
 
-## Limitations in v0.3
+## Limitations in v0.4.0
 
 - The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
   write source files; read the diff before approving. `.factory/state.json` is

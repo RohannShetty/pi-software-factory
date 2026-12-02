@@ -1,11 +1,38 @@
-# Roadmap — after the AGY audit
+# Roadmap — after the AGY audits
 
-Status: **v0.4.0 shipped** (retry cap, zero-test guard, baseline diff, Jev
-payload, expanded test-command guard). Next: **v0.4.1** risk tiers + independent
-gate.
+Status: **v0.4.0 shipped**, **v0.4.1** patched the live regressions found by the
+second AGY audit. Next: **v0.4.2** risk tiers + independent gate, starting with
+the `index.ts` decomposition the audit demanded.
 
-The external audit is in [AGY-AUDIT.md](AGY-AUDIT.md). This is our response:
-what we accept, what we reject, and the revised plan.
+The audits are in [AGY-AUDIT.md](AGY-AUDIT.md) and
+[AGY-AUDIT-2.md](AGY-AUDIT-2.md). The self-review is in
+[SELF-REVIEW-0.4.0.md](SELF-REVIEW-0.4.0.md). This is our response.
+
+## AGY audit #2 — accepted critical/high findings
+
+| Finding | Response |
+|---|---|
+| C1: `index.ts` is 1,093 lines and mixes six layers | **Accepted**: split `lib/shell.js`, `lib/jev-gates.js`, `extensions/factory/ui.ts`, `extensions/factory/actions.ts` before v0.4.2 features. |
+| C2: `/factory replan` immediately re-blocks and overwrites `baseSha` | **Fixed in v0.4.0a**: `planVersion`, per-version attempts, immutable baseline, cleared spec/evidence on replan. |
+| C3: `record_browser` bypasses tamper/changedFiles/verify | **Fixed in v0.4.0a**: the browser path now runs the same diff, tamper, and `verifyCommand` checks. |
+| C4: Jev null choice passes; follow-ups written before gate | **Fixed in v0.4.0a**: strict choice validation, no `answers` fallback, follow-ups only after `gate.ok`. |
+| H1: git untracked/rename/unborn/staged gaps | **Partly fixed**: `--no-renames`, `--relative`, staged fallback, untracked test scan, rename order. Pre-existing dirty edits re-edited during a ticket remain a known gap. |
+| H2: test output false positives/negatives | **Fixed in v0.4.0a**: exact `# tests 0`, Mocha/RSpec/Jest/Deno/unittest patterns, pytest 2/4, all-skipped, more masked commands. |
+| H3: unbounded timeout/env failure loop | **Fixed in v0.4.0a**: `run_test` ignores per-call timeout, `envFailures` capped at 3. |
+| H4: `Type.Union` schema, unpinned deps, no tsc | **Partly fixed**: action schema is now `Type.Unsafe` string enum. Decomposition + `tsc --noEmit` still pending. |
+| H5: secret path, hidden npm failure, skill conflicts | **Partly fixed**: secret path blocked, `continue-on-error` removed, README fixed. Skill updates land with v0.4.2. |
+| M1/M2: UI guards, DONE prompt leak, atomic writes, TimeoutError | **Fixed**: DONE no longer injected, state/config writes are unique-tmp atomic, stage validation after HMAC, TimeoutError handled. |
+
+## What is still open
+
+- **C1 decomposition** — the next PR, before v0.4.2 features.
+- **Independent reviewer** — fresh `pi -p` subprocess with `process.execPath` +
+  `process.argv[1]`, not `pi.setModel`.
+- **Risk tiers** — `contained` / `wide` / `irreversible`; human approval only for
+  irreversible, fail closed for headless.
+- **Scope/tamper** — weakened assertions and monorepo/submodule edge cases.
+- **Learning edge** — v0.4.3, capped and human-confirmed.
+
 
 ## Verdict
 
@@ -43,7 +70,7 @@ Two corrections to AGY:
 | 2 | `RED_TEST` accepts exit 5 / missing command | Fix in v0.4.0: zero-test and command-error guard in RED_TEST and FIX. |
 | 3 | UI check bypassed by commits and parses porcelain badly | Fix in v0.4.0: capture `baseSha` + baseline dirty files; use `git diff --name-only baseSha`. |
 | 4 | `maxFixAttempts` unused, no recovery path | Fix in v0.4.0: count failures, add `BLOCKED`, add `/factory replan`. |
-| 5 | Roles are theater; review is same-model | Fix in v0.4.1: isolated review subprocess or human approval for wide/irreversible. |
+| 5 | Roles are theater; review is same-model | Fix in v0.4.2: isolated review subprocess or human approval for wide/irreversible. |
 | 6 | Bash can write source and read the HMAC secret | Document as trusted-local limit; block secret paths; add diff verification at gates. |
 | 7 | v0.5 worktrees conflict with single state | Defer to v1.0+; read-only scout fan-out first. |
 | 8 | `wide` has no delta over `contained` | Define explicit deltas: full verify, diff audit, independent gate. |
@@ -87,7 +114,7 @@ The smallest slice that fixes real failures already observed.
 a zero-test run cannot turn red or green; a committed UI change still triggers
 ego; Jev sees the review it is judging.
 
-### v0.4.1 — risk tier and independent gate
+### v0.4.2 — risk tier and independent gate
 
 - `risk: "contained" | "wide" | "irreversible"` on `set_spec`.
 - `contained`: current gates.
@@ -101,7 +128,7 @@ ego; Jev sees the review it is judging.
 **Done when:** a wide ticket cannot reach DONE on the same model's self-review;
 an irreversible ticket cannot pass without a recorded human approval.
 
-### v0.4.2 — curated learning edge
+### v0.4.3 — curated learning edge
 
 - `record_retro` accepts an optional `constraint` (single rule, max 160 chars).
 - Append only when non-empty and not a duplicate.
