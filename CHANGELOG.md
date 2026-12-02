@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0] - 2026-12-01
+
+- Retry cap: `limits.maxFixAttempts` now counts failed FIX runs, adds a
+  `BLOCKED` stage, preserves `evidence.fixAttempts`, and supports
+  `/factory replan` back to SPEC.
+- Zero-test/false-red guard: `pytest` exit 5, `node --test` 0 tests, Jest/Vitest,
+  Go, and Cargo zero-test output are rejected in RED_TEST, FIX, and VERIFY.
+- Baseline diff: `set_spec` captures `baseSha` and baseline dirty files;
+  `record_verify` uses a real diff, so committed UI changes still require
+  browser evidence. Test skips and deletions are rejected.
+- Jev review gate now receives the review text and a bounded diff, and fails
+  closed for non-contained tickets.
+- Expanded `validateTestCommand` to reject `--passWithNoTests`, `exit 0`, and
+  `process.exit(0)` no-ops.
+
 ## [0.3.4] - 2026-12-01
 
 - `set_spec` and `run_test` accept `timeoutMs` (5s–30min), and the ticket

@@ -65,8 +65,9 @@ state file fails verification and blocks all transitions until `/factory reset`.
 |---|---|---|
 | `TRIAGE` | none | `set_spec` with acceptance + test command |
 | `SPEC` | none | automatic move to RED_TEST |
-| `RED_TEST` | test files only | `run_test` exits non-zero |
-| `FIX` | source + tests | `run_test` exits 0 |
+| `RED_TEST` | test files only | a real failing test; zero tests rejected |
+| `FIX` | source + tests | `run_test` exits 0 with at least one test |
+| `BLOCKED` | none | `/factory replan` after diagnosis |
 | `VERIFY` | `.factory/*` only | test evidence + browser evidence for UI |
 | `REVIEW` | `.factory/*` only | `.factory/review.md` exists, Jev says no blocker |
 | `RETRO` | `.factory/*` only | `.factory/retro.md` exists |
@@ -78,9 +79,10 @@ direct edit fails verification.
 
 Illegal transitions throw. The `tool_call` hook blocks `edit` and `write` that
 violate the current stage, and blocks `bash` commands that touch
-`.factory/state.json`. Other shell writes are not fully mediated in v0.1; a
+`.factory/state.json` or `.factory/config.json`. Other shell writes are not fully
+mediated in v0.4; a
 determined agent could still edit source through `bash` during RED_TEST. This is
-documented as a known limitation and is the first v0.2 hardening item.
+documented as a known limitation and is the first v0.4.1 hardening item.
 
 ## Why Jev
 
@@ -176,9 +178,9 @@ a human.
 | ego-browser missing | Verification reports the missing dependency; no false pass |
 | Agent claims done without evidence | State machine has no path to DONE without artifacts |
 
-## Acceptance criteria for v0.3
+## Acceptance criteria for v0.4.0
 
-1. `npm test` passes 35 unit and integration tests.
+1. `npm test` passes 43 unit and integration tests.
 2. The extension loads through Pi's jiti loader and registers the command, tool,
    and hooks.
 3. A full loop on the sandbox bug reaches DONE using only the tool, with no LLM.

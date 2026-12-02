@@ -286,3 +286,71 @@ hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
     rmSync(cwd, { recursive: true, force: true });
   }
 });
+
+hostTest("blocks after max fix attempts and replan preserves the attempt log", async () => {
+  const jiti = createJiti(import.meta.url, {
+    interopDefault: true,
+    alias: {
+      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
+      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
+    },
+  });
+  const mod = await jiti.import(
+    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
+  );
+
+  const commands = {};
+  const tools = {};
+  const pi = {
+    registerCommand: (name, options) => {
+      commands[name] = options;
+    },
+    registerTool: (definition) => {
+      tools[definition.name] = definition;
+    },
+    on: () => {},
+    sendUserMessage: () => {},
+  };
+  mod.default(pi);
+
+  const cwd = mkdtempSync(join(tmpdir(), "factory-blocked-"));
+  cpSync(join(process.cwd(), "..", "factory-sandbox"), cwd, { recursive: true });
+  rmSync(join(cwd, ".factory"), { recursive: true, force: true });
+  const cartPath = join(cwd, "src", "cart.js");
+  writeFileSync(
+    cartPath,
+    readFileSync(cartPath, "utf8").replace(
+      "return item.price * item.quantity;",
+      "return item.price;",
+    ),
+  );
+  process.env.FACTORY_JEV_DISABLED = "1";
+  const ctx = { cwd, hasUI: false, isIdle: () => true, ui: { notify: () => {}, setStatus: () => {}, setWidget: () => {}, confirm: async () => true, input: async () => "" } };
+  const invoke = (params) => tools.factory_state.execute("test", params, null, null, ctx);
+
+  try {
+    await invoke({ action: "start", title: "retry cap" });
+    await invoke({
+      action: "set_spec",
+      acceptance: ["the failing test stays failing"],
+      testCommand: "npm test",
+      verifyCommand: "npm test",
+      timeoutMs: 60000,
+    });
+    await invoke({ action: "run_test" });
+    await invoke({ action: "run_test" });
+    await invoke({ action: "run_test" });
+    const blocked = await invoke({ action: "run_test" });
+    assert.equal(readState(cwd).stage, "BLOCKED");
+    assert.equal(readState(cwd).evidence.fixAttempts.length, 3);
+    assert.match(blocked.content[0].text, /Blocked after 3/);
+
+    await commands.factory.handler("replan", ctx);
+    const replanned = readState(cwd);
+    assert.equal(replanned.stage, "SPEC");
+    assert.equal(replanned.evidence.fixAttempts.length, 3);
+  } finally {
+    delete process.env.FACTORY_JEV_DISABLED;
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});

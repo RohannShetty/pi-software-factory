@@ -19,13 +19,13 @@ for UI changes, browser evidence.
 Git, pinned:
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.3.4
+pi install git:github.com/RohannShetty/pi-software-factory@v0.4.0
 ```
 
 npm:
 
 ```bash
-pi install npm:pi-software-factory-gated@0.3.4
+pi install npm:pi-software-factory-gated@0.4.0
 ```
 
 Local checkout:
@@ -58,6 +58,7 @@ Then, inside a repository:
 | `/factory init` | Creates `GLOSSARY.md`, an ADR, and project context |
 | `/factory status` | Shows stage, spec, evidence, next action |
 | `/factory resume` | Continues the active ticket |
+| `/factory replan` | Re-specs a BLOCKED ticket, preserving attempts |
 | `/factory setup` | Walkthrough: ego, Jev, role models |
 | `/factory settings` | Edit project settings |
 | `/factory roles` | Pick a model for each role |
@@ -78,9 +79,12 @@ Then, inside a repository:
    `.factory/tickets/`.
 6. **RETRO** — `.factory/retro.md` must name the root cause and the prevention.
 
+If FIX fails three times, the ticket moves to **BLOCKED**. Edits are locked and
+`/factory replan` returns to SPEC with the attempt log preserved.
+
 Jev is used as a typed judge at the evidence and review gates. If Jev is not
 configured or is unreachable, the gate records `skipped` and falls back to the
-deterministic checks. It never silently passes.
+deterministic checks. Non-contained risk tiers, added in v0.4.1, will fail closed.
 
 ## Jev profiles
 
@@ -160,7 +164,7 @@ How the package itself updates depends on how it was installed:
 |---|---|
 | Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
 | Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
-| npm (`pi install npm:pi-software-factory-gated@0.3.4`) | `pi update --extensions`; exact pins do not move |
+| npm (`pi install npm:pi-software-factory-gated@0.4.0`) | `pi update --extensions`; exact pins do not move |
 
 Vendored skills are copies, not a live dependency. They update only when you run
 `/factory update --apply` and commit the result.

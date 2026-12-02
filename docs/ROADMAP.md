@@ -1,5 +1,9 @@
 # Roadmap — after the AGY audit
 
+Status: **v0.4.0 shipped** (retry cap, zero-test guard, baseline diff, Jev
+payload, expanded test-command guard). Next: **v0.4.1** risk tiers + independent
+gate.
+
 The external audit is in [AGY-AUDIT.md](AGY-AUDIT.md). This is our response:
 what we accept, what we reject, and the revised plan.
 

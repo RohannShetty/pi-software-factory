@@ -1,5 +1,5 @@
 import { exec } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -23,6 +23,7 @@ import {
   writeState,
 } from "../../lib/state.js";
 import {
+  analyzeTestOutput,
   checkEditAllowed,
   isUiPath,
   relativeToCwd,
@@ -31,6 +32,7 @@ import {
   validateReviewArtifact,
   validateTestCommand,
 } from "../../lib/gates.js";
+import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, testTampering } from "../../lib/git.js";
 import { buildContextMessage, buildInitPrompt, buildKickoffPrompt, buildVerifyKickoff } from "../../lib/prompt.js";
 
 const execAsync = promisify(exec);
@@ -93,7 +95,12 @@ function tail(value: string, limit = 4000) {
   return value.slice(value.length - limit);
 }
 
-async function jevGate(state: any, cwd: string, kind: "browser" | "review") {
+async function jevGate(
+  state: any,
+  cwd: string,
+  kind: "browser" | "review",
+  context: { review?: { text: string; diff: string }; browser?: any } = {},
+) {
   const config = loadConfigFor(cwd);
   if (!config.jev?.enabled || process.env.FACTORY_JEV_DISABLED === "1") {
     return { ok: true, skipped: true, reason: "Jev disabled" };
@@ -120,11 +127,13 @@ async function jevGate(state: any, cwd: string, kind: "browser" | "review") {
       acceptance: state.spec.acceptance,
       stage: state.stage,
       evidence: state.evidence,
+      review: context.review || null,
+      browser: context.browser || state.evidence.browser || null,
       cwd,
     },
-    questions,
-    config: jevConfig,
-  });
+    questions: questions as any,
+    config: jevConfig as any,
+  } as any);
 
   state.evidence.jev.push({
     at: now(),
@@ -136,7 +145,15 @@ async function jevGate(state: any, cwd: string, kind: "browser" | "review") {
     error: result.error || result.reason || null,
   });
 
-  if (!result.ok) return { ok: true, skipped: true, reason: result.error || result.reason };
+  if (!result.ok) {
+    if (state.spec?.risk && state.spec.risk !== "contained") {
+      return {
+        ok: false,
+        reason: `Jev is unavailable for a ${state.spec.risk} ticket; fail closed. ${result.error || result.reason || ""}`.trim(),
+      };
+    }
+    return { ok: true, skipped: true, reason: result.error || result.reason };
+  }
 
   if (kind === "browser") {
     const answer = result.answers?.evidence;
@@ -479,6 +496,36 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
     return { action: "transform" as const, text: buildKickoffPrompt(loaded.state, loadConfigFor(ctx.cwd)) };
   }
 
+  if (sub === "replan") {
+    const loaded = safeReadState(ctx.cwd);
+    if (loaded.error) {
+      ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
+      return { action: "handled" as const };
+    }
+    if (!loaded.state) {
+      ctx.ui.notify("No active factory ticket.", "info");
+      return { action: "handled" as const };
+    }
+    if (loaded.state.stage !== "BLOCKED") {
+      ctx.ui.notify(`Replan is only valid from BLOCKED; current stage is ${loaded.state.stage}.`, "warning");
+      return { action: "handled" as const };
+    }
+    if (ctx.hasUI) {
+      const ok = await ctx.ui.confirm(
+        "Replan ticket",
+        "Clear the current spec, keep the attempt history, and return to SPEC?",
+      );
+      if (!ok) return { action: "handled" as const };
+    }
+    const state = loaded.state;
+    state.spec.acceptance = [];
+    state.spec.testCommand = "";
+    state.spec.verifyCommand = "";
+    advance(state, "SPEC", "Replanned after block");
+    writeState(ctx.cwd, state);
+    return { action: "transform" as const, text: buildKickoffPrompt(state, loadConfigFor(ctx.cwd)) };
+  }
+
   if (sub === "status") {
     const loaded = safeReadState(ctx.cwd);
     if (loaded.error) {
@@ -585,6 +632,7 @@ async function handleFactoryCommand(text: string, ctx: ExtensionContext) {
     "/factory init — create GLOSSARY.md, an ADR, and project context",
     "/factory status — show stage, evidence, next action",
     "/factory resume — continue the active ticket",
+    "/factory replan — re-spec a BLOCKED ticket while keeping attempts",
     "/factory verify — run test and browser verification",
     "/factory setup — walk through ego, Jev, and role models",
     "/factory settings — edit project settings",
@@ -605,7 +653,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
   pi.registerCommand("factory", {
     description: "Gated bug-fix loop: spec, failing test, fix, verify, review, retro",
     getArgumentCompletions: (prefix) => {
-      const subcommands = ["fix", "init", "status", "resume", "reset", "help", "verify", "setup", "settings", "roles", "doctor", "update"];
+      const subcommands = ["fix", "init", "status", "resume", "replan", "reset", "help", "verify", "setup", "settings", "roles", "doctor", "update"];
       return subcommands
         .filter((item) => item.startsWith(prefix.trim()))
         .map((item) => ({ value: item, label: item }));
@@ -705,6 +753,8 @@ export default function factoryExtension(pi: ExtensionAPI) {
           state.spec.timeoutMs = timeout;
         }
         state.spec.ui = Boolean(params.ui);
+        state.spec.baseSha = currentHead(cwd);
+        state.spec.baselineDirty = dirtyFiles(cwd);
         if (state.stage === "TRIAGE") advance(state, "SPEC", "Acceptance criteria recorded");
         advance(state, "RED_TEST", "Ready for a failing test");
         writeState(cwd, state);
@@ -725,16 +775,42 @@ export default function factoryExtension(pi: ExtensionAPI) {
             : state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
         const result = await runShell(command, cwd, timeoutMs);
         const log = saveLog(cwd, state.stage.toLowerCase(), command, result);
+        const analysis = analyzeTestOutput(command, result);
         const evidence = {
           command,
           exitCode: result.exitCode,
           status: result.exitCode === 0 ? "passed" : "failed",
           timedOut: result.timedOut,
+          zeroTests: analysis.zeroTests,
           log,
           at: now(),
         };
 
+        if (analysis.commandError || analysis.timedOut) {
+          state.evidence.lastEnvFailure = evidence;
+          writeState(cwd, state);
+          return text(
+            [
+              analysis.timedOut
+                ? `Test command timed out after ${timeoutMs} ms. This is an environment/timeout failure, not a code-fix attempt.`
+                : "Test command did not run (missing binary or shell error). This is an environment failure, not a code-fix attempt.",
+              `Log: ${log}`,
+              tail(result.stdout + result.stderr),
+            ].join("\n"),
+          );
+        }
+
         if (state.stage === "RED_TEST") {
+          if (analysis.zeroTests) {
+            return text(
+              [
+                "The test command ran zero tests. That is not a red test.",
+                "Add a test that exercises the bug, then run run_test again.",
+                `Log: ${log}`,
+                tail(result.stdout + result.stderr),
+              ].join("\n"),
+            );
+          }
           if (result.exitCode === 0) {
             return text(
               [
@@ -752,11 +828,39 @@ export default function factoryExtension(pi: ExtensionAPI) {
         }
 
         state.evidence.greenTest = evidence;
-        if (result.exitCode !== 0) {
+        if (analysis.zeroTests) {
           writeState(cwd, state);
           return text(
             [
-              `Test still failing (exit ${result.exitCode}).`,
+              "The green run executed 0 tests. Rejected.",
+              "Make the test command run at least one test before claiming green.",
+              `Log: ${log}`,
+            ].join("\n"),
+          );
+        }
+        if (result.exitCode !== 0) {
+          const attempts = Array.isArray(state.evidence.fixAttempts) ? state.evidence.fixAttempts : [];
+          attempts.push({ ...evidence, summary: tail(result.stdout + result.stderr, 800) });
+          state.evidence.fixAttempts = attempts;
+          const maxAttempts = Number(config.limits?.maxFixAttempts || 3);
+          if (attempts.length >= maxAttempts) {
+            advance(state, "BLOCKED", `Max fix attempts reached (${maxAttempts})`);
+            writeState(cwd, state);
+            return text(
+              [
+                `${summary(state)}`,
+                "",
+                `Blocked after ${attempts.length} failed fix attempts. Do not guess again.`,
+                "Inspect the evidence, then ask the user to run /factory replan.",
+                `Log: ${log}`,
+                tail(result.stdout + result.stderr),
+              ].join("\n"),
+            );
+          }
+          writeState(cwd, state);
+          return text(
+            [
+              `Test still failing (exit ${result.exitCode}), attempt ${attempts.length}/${maxAttempts}.`,
               `Log: ${log}`,
               tail(result.stdout + result.stderr),
             ].join("\n"),
@@ -773,11 +877,21 @@ export default function factoryExtension(pi: ExtensionAPI) {
           return text("No passing test evidence. Run run_test in FIX first.");
         }
         const config = loadConfigFor(cwd);
-        const status = await runShell("git status --porcelain", cwd, 15000);
-        const changed = String(status.stdout || "")
-          .split(/\r?\n/)
-          .map((line) => line.slice(3).trim())
-          .filter(Boolean);
+        const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
+        const tampering = testTampering(cwd, state.spec.baseSha, changed);
+        if (tampering.length > 0) {
+          state.evidence.testTampering = tampering;
+          writeState(cwd, state);
+          return text(
+            [
+              "Rejected: the diff weakens or deletes tests.",
+              ...tampering.map((finding) => `- ${finding}`),
+              "",
+              "Restore the test coverage before recording verification.",
+            ].join("\n"),
+          );
+        }
+        state.evidence.changedFiles = changed;
         const uiFiles = changed.filter((file) => isUiPath(file));
         if (!state.spec.ui && uiFiles.length > 0 && config.ego?.requireForUiChanges) {
           state.spec.ui = true;
@@ -800,17 +914,30 @@ export default function factoryExtension(pi: ExtensionAPI) {
           const verifyTimeout = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
           const result = await runShell(state.spec.verifyCommand, cwd, verifyTimeout);
           const log = saveLog(cwd, "verify", state.spec.verifyCommand, result);
+          const analysis = analyzeTestOutput(state.spec.verifyCommand, result);
           verifyResult = {
             command: state.spec.verifyCommand,
             exitCode: result.exitCode,
             status: result.exitCode === 0 ? "passed" : "failed",
+            zeroTests: analysis.zeroTests,
+            commandError: analysis.commandError,
             log,
             at: now(),
           };
-          if (result.exitCode !== 0) {
+          if (result.exitCode !== 0 || analysis.zeroTests || analysis.commandError) {
             state.evidence.commandVerify = verifyResult;
             writeState(cwd, state);
-            return text(`Verification command failed (exit ${result.exitCode}).\nLog: ${log}\n${tail(result.stdout + result.stderr)}`);
+            return text(
+              [
+                analysis.zeroTests
+                  ? "Verification command ran zero tests."
+                  : analysis.commandError
+                    ? "Verification command did not run (missing binary or shell error)."
+                    : `Verification command failed (exit ${result.exitCode}).`,
+                `Log: ${log}`,
+                tail(result.stdout + result.stderr),
+              ].join("\n"),
+            );
           }
         }
 
@@ -828,11 +955,9 @@ export default function factoryExtension(pi: ExtensionAPI) {
         const verdict = validateBrowserEvidence({ url: params.url, screenshot: params.screenshot }, cwd);
         if (!verdict.ok) return text(verdict.reason);
 
-        const gate = await jevGate(
-          state,
-          cwd,
-          "browser",
-        );
+        const gate = await jevGate(state, cwd, "browser", {
+          browser: { url: params.url, screenshot: relativeToCwd(verdict.path, cwd), notes: params.notes || "" },
+        });
         state.evidence.browser = {
           url: params.url,
           screenshot: relativeToCwd(verdict.path, cwd),
@@ -854,7 +979,17 @@ export default function factoryExtension(pi: ExtensionAPI) {
         const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd);
         if (!verdict.ok) return text(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
 
-        const gate = await jevGate(state, cwd, "review");
+        const gate = await jevGate(state, cwd, "review", {
+          review: {
+            text: readFileSync(verdict.path, "utf8").slice(0, 8000),
+            diff: [
+              diffStat(cwd, state.spec.baseSha),
+              diffExcerpt(cwd, state.spec.baseSha, 4000),
+            ]
+              .filter(Boolean)
+              .join("\n\n"),
+          },
+        });
         const followUps = createFollowUpTickets(cwd, verdict.followUps || []);
         state.evidence.review = {
           path: relativeToCwd(verdict.path, cwd),

@@ -12,6 +12,7 @@ import {
   validateRetroArtifact,
   validateReviewArtifact,
   validateTestCommand,
+  analyzeTestOutput,
 } from "../lib/gates.js";
 
 function temp() {
@@ -43,6 +44,14 @@ test("blocks every edit when state is tampered", () => {
   const verdict = checkEditAllowed(state, "src/cart.js", process.cwd());
   assert.equal(verdict.allow, false);
   assert.match(verdict.reason, /integrity check/);
+});
+
+test("blocks edits when the ticket is BLOCKED", () => {
+  const state = createState("cart bug");
+  state.stage = "BLOCKED";
+  const verdict = checkEditAllowed(state, "src/cart.js", process.cwd());
+  assert.equal(verdict.allow, false);
+  assert.match(verdict.reason, /BLOCKED/);
 });
 
 test("blocks source and test edits during TRIAGE and SPEC", () => {
@@ -120,6 +129,18 @@ test("rejects non-test commands and masked failures", () => {
   assert.equal(validateTestCommand("echo ok").ok, false);
   assert.equal(validateTestCommand("npm test || true").ok, false);
   assert.equal(validateTestCommand("npm test; exit 0").ok, false);
+  assert.equal(validateTestCommand("jest --passWithNoTests").ok, false);
+  assert.equal(validateTestCommand('node -e "process.exit(0)"').ok, false);
+});
+
+test("detects zero-test and command-error runs", () => {
+  assert.equal(analyzeTestOutput("pytest", { exitCode: 5, stdout: "", stderr: "" }).zeroTests, true);
+  assert.equal(analyzeTestOutput("node --test", { exitCode: 0, stdout: "# tests 0", stderr: "" }).zeroTests, true);
+  assert.equal(analyzeTestOutput("jest", { exitCode: 0, stdout: "No tests found", stderr: "" }).zeroTests, true);
+  assert.equal(analyzeTestOutput("go test", { exitCode: 0, stdout: "[no test files]", stderr: "" }).zeroTests, true);
+  assert.equal(analyzeTestOutput("cargo test", { exitCode: 0, stdout: "running 0 tests", stderr: "" }).zeroTests, true);
+  assert.equal(analyzeTestOutput("npm test", { exitCode: 127, stdout: "", stderr: "command not found" }).commandError, true);
+  assert.equal(analyzeTestOutput("npm test", { exitCode: 1, stdout: "1 failed", stderr: "" }).zeroTests, false);
 });
 
 test("requires a structured review and retro", () => {

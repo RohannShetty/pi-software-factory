@@ -10,6 +10,25 @@ to run on a real repo as long as you read the diff. Three limits remain: shell
 writes can still bypass source-edit gates, the HMAC key is local, and the package
 has no published update channel yet.
 
+## AGY audit remediation (v0.4.0)
+
+The independent AGY audit is in [AGY-AUDIT.md](AGY-AUDIT.md). Status of its
+critical/high findings:
+
+| AGY finding | Status |
+|---|---|
+| Jev review gate lacked review/diff and failed open | **Fixed**: payload now includes review text + bounded diff; fail-closed path for non-contained tiers |
+| RED_TEST accepted zero-test/command-error exits | **Fixed**: `analyzeTestOutput` rejects exit 5, 0-test signatures, 127/9009 |
+| UI detection bypassed by commits | **Fixed**: `baseSha` + baseline dirty files + `git diff --name-only baseSha` |
+| Retry cap was dead config | **Fixed**: `BLOCKED` stage, `fixAttempts[]`, `/factory replan` |
+| Roles/review same-model | **Open**: scheduled v0.4.1 independent subprocess/human gate |
+| Bash can write source/read HMAC secret | **Open**: documented trusted-local limit |
+| v0.5 worktrees conflict with single state | **Deferred**: v1.0+, read-only scouts first |
+| `wide` has no delta over `contained` | **Open**: v0.4.1 risk tiers |
+| Append-only constraints rot | **Open**: v0.4.2 capped/curated learning edge |
+| `validateTestCommand` gaps | **Fixed**: `--passWithNoTests`, `exit 0`, `process.exit(0)` |
+| README stale npm name | **Fixed**; release workflow visibility still open |
+
 ## Findings
 
 | # | Severity | Finding | Status |
@@ -81,7 +100,7 @@ and rewrites `VENDORED.json`. Package updates depend on install type:
 ## Verification run
 
 ```text
-npm test                         35 pass, 0 fail
+npm test                         43 pass, 0 fail
 /factory update                  vendored == upstream
 ego-browser live                 PNG 10,496 bytes, snapshot showed $7 bug
 live RPC /factory fix            DONE, signed, 7 factory_state calls, 119s

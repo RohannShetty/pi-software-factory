@@ -37,6 +37,10 @@ test("advances only along allowed transitions", () => {
   advance(state, "FIX", "red recorded");
   assert.equal(state.stage, "FIX");
   assert.equal(state.history.length, 4);
+  advance(state, "BLOCKED", "three failures");
+  assert.equal(state.stage, "BLOCKED");
+  advance(state, "SPEC", "replanned");
+  assert.equal(state.stage, "SPEC");
   assert.throws(() => advance(state, "DONE"), /Illegal transition/);
 });
 

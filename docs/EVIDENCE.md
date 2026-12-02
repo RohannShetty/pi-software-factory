@@ -4,8 +4,8 @@
 
 ```text
 $ cd D:/github_softwares/pi-software-factory && npm test
-tests 35
-pass 35
+tests 43
+pass 43
 fail 0
 ```
 
@@ -135,3 +135,22 @@ elapsed: 142s
 The retro gate now parses `Root cause:` and `Prevention:` from the artifact into
 state, so the evidence summary is populated even when the tool call omits those
 fields.
+
+## 9. v0.4.0 live run
+
+After the AGY fixes:
+
+```text
+model: opencode-go/deepseek-v4.1-flash
+tools: factory_state x7, edit x2, write x2, read x6, ls x4, bash x2, find x1
+stage: DONE
+state: signed
+baseSha: captured
+fixAttempts: 0
+changedFiles: src/cart.js, test/cart.test.js
+elapsed: 76s
+```
+
+The baseline diff and retry cap did not break the happy path. The zero-test and
+Jev payload paths are covered by unit tests; the retry cap and `/factory replan`
+are covered by the host integration test.

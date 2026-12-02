@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { changedFiles, currentHead, dirtyFiles, testTampering } from "../lib/git.js";
+
+function git(cwd, args) {
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+}
+
+function repo() {
+  const cwd = mkdtempSync(join(tmpdir(), "factory-git-"));
+  git(cwd, ["init", "-q"]);
+  git(cwd, ["config", "user.email", "test@example.com"]);
+  git(cwd, ["config", "user.name", "Test"]);
+  mkdirSync(join(cwd, "src"), { recursive: true });
+  mkdirSync(join(cwd, "test"), { recursive: true });
+  mkdirSync(join(cwd, "public"), { recursive: true });
+  writeFileSync(join(cwd, "src", "cart.js"), "export const total = 1;\n");
+  writeFileSync(join(cwd, "test", "cart.test.js"), "test('ok', () => {});\n");
+  writeFileSync(join(cwd, "public", "index.html"), "<html></html>\n");
+  git(cwd, ["add", "."]);
+  git(cwd, ["commit", "-qm", "init"]);
+  return cwd;
+}
+
+test("changedFiles sees committed UI changes after the base commit", () => {
+  const cwd = repo();
+  try {
+    const base = currentHead(cwd);
+    writeFileSync(join(cwd, "public", "index.html"), "<html>changed</html>\n");
+    git(cwd, ["add", "."]);
+    git(cwd, ["commit", "-qm", "ui"]);
+    assert.deepEqual(changedFiles(cwd, base), ["public/index.html"]);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("baseline dirty files are subtracted", () => {
+  const cwd = repo();
+  try {
+    const base = currentHead(cwd);
+    writeFileSync(join(cwd, "scratch.txt"), "pre-existing\n");
+    const baseline = dirtyFiles(cwd);
+    writeFileSync(join(cwd, "src", "cart.js"), "export const total = 2;\n");
+    assert.deepEqual(changedFiles(cwd, base, baseline), ["src/cart.js"]);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("detects test skips and deletions", () => {
+  const cwd = repo();
+  try {
+    const base = currentHead(cwd);
+    writeFileSync(join(cwd, "test", "cart.test.js"), "test.skip('ok', () => {});\n");
+    const changed = changedFiles(cwd, base);
+    const findings = testTampering(cwd, base, changed);
+    assert.ok(findings.some((item) => /skip/i.test(item)), findings.join("\n"));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
