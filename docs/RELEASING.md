@@ -34,17 +34,14 @@ git tag v0.5.0
 git push origin main --tags
 ```
 
-The `Release` workflow runs tests, packs the tarball, publishes to npm when
-`NPM_TOKEN` is set, and creates a GitHub Release with the tarball.
+The `Release` workflow runs tests, packs the tarball, and creates or updates a
+GitHub Release with the tarball. It is idempotent when the release already
+exists.
 
-Required repository secret:
-
-```text
-NPM_TOKEN   npm automation token with publish access
-```
-
-Without it, the workflow still runs tests and creates a GitHub Release, but npm
-publish is skipped.
+npm publishing is intentionally **not** in the workflow while the registry name
+and publish rights are unresolved. When that changes, add a separate publish job
+with its own `NPM_TOKEN` gate; do not hide a failed publish behind
+`continue-on-error`.
 
 ## Install channels
 
