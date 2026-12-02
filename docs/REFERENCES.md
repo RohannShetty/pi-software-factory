@@ -132,5 +132,8 @@ useful, the “loops are dead” framing is not.
 - `docs/AGY-AUDIT.md` — the first independent audit (AGY 1.5.22, Gemini 4 Hydrogen)
 - `docs/AGY-AUDIT-BRIEF-2.md` — the v0.4.0/plan audit brief
 - `docs/AGY-AUDIT-2.md` — the second audit and v0.4.1 response
+- `docs/AGY-AUDIT-BRIEF-3.md` — the v0.5.1/next-release audit brief
+- `docs/AGY-AUDIT-3.md` — the third audit and v0.5.2 findings
+- `docs/AGY-AUDIT-3-RESPONSE.md` — accept/reject table and v0.5.2 plan
 - `docs/AUDIT.md` — package self-audit and remediation status
 - `docs/EVIDENCE.md` — live runs and measurements
