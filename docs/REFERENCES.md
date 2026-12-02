@@ -24,7 +24,7 @@ The package itself is a Pi package, not a fork:
 
 | What | Link | Used for |
 |---|---|---|
-| `pi-subagents` | https://pi.dev/packages?name=pi-subagents | Isolated subagent runs; planned for v0.4.1 independent review |
+| `pi-subagents` | https://pi.dev/packages?name=pi-subagents | Isolated subagent runs; planned for v0.4.2 independent review |
 | `@alexlikevibe/pi-jev` | https://www.npmjs.com/package/@alexlikevibe/pi-jev | Reference for calling Jev from Pi |
 | `ego-browser` skill | https://lite.ego.app/ | Real-browser verification |
 | `pi-lens` | https://www.npmjs.com/package/pi-lens | LSP diagnostics in the Pi UI |
@@ -82,8 +82,9 @@ Vercel AI Gateway, and a custom endpoint. It sends `POST /systemone` with
 
 TypeSafe’s own guidance is to ask **atomic** questions and compose the answers in
 code, not one broad “judge everything” question. Our review/browser gates are
-still broad; decomposing them into independent questions is a v0.4.1/v0.4.2
-improvement.
+still broad; decomposing them into independent questions is a v0.4.2 improvement.
+The docs also expose `confidence` per answer; v0.4.1 records the choice but does
+not yet enforce a confidence floor.
 
 ## ego(lite)
 
@@ -128,6 +129,8 @@ useful, the “loops are dead” framing is not.
 ## Audit sources
 
 - `docs/AGY-AUDIT-BRIEF.md` — the brief AGY audited
-- `docs/AGY-AUDIT.md` — the independent audit (AGY 1.5.22, Gemini 4 Hydrogen)
+- `docs/AGY-AUDIT.md` — the first independent audit (AGY 1.5.22, Gemini 4 Hydrogen)
+- `docs/AGY-AUDIT-BRIEF-2.md` — the v0.4.0/plan audit brief
+- `docs/AGY-AUDIT-2.md` — the second audit and v0.4.1 response
 - `docs/AUDIT.md` — package self-audit and remediation status
 - `docs/EVIDENCE.md` — live runs and measurements
