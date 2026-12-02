@@ -160,7 +160,7 @@ How the package itself updates depends on how it was installed:
 |---|---|
 | Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
 | Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
-| npm (`pi install npm:pi-software-factory@1.2.3`) | `pi update --extensions`; exact pins do not move |
+| npm (`pi install npm:pi-software-factory-gated@0.3.4`) | `pi update --extensions`; exact pins do not move |
 
 Vendored skills are copies, not a live dependency. They update only when you run
 `/factory update --apply` and commit the result.
@@ -168,10 +168,10 @@ Vendored skills are copies, not a live dependency. They update only when you run
 ## Design
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the stage machine, service slots,
-failure modes, and v0.2 candidates. See [docs/AUDIT.md](docs/AUDIT.md) for the
-hardcore audit, fixed findings, and open risks. See
-[docs/EVIDENCE.md](docs/EVIDENCE.md) for the live run that reached DONE and the
-bypass it exposed.
+failure modes, and the revised roadmap. See [docs/AGY-AUDIT.md](docs/AGY-AUDIT.md)
+for the independent AGY audit and [docs/ROADMAP.md](docs/ROADMAP.md) for our
+response and revised sequence. See [docs/AUDIT.md](docs/AUDIT.md) for the
+hardcore package audit. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for live runs.
 
 ## State
 

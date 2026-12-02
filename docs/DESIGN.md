@@ -195,15 +195,19 @@ a human.
    throwing in a mock UI.
 10. `/factory update --check` compares the vendored commit with upstream.
 
-## v0.3 candidates
+## Roadmap after the AGY audit
 
-- Hard cap on fix attempts and escalation.
-- `git diff` guard: reject test deletions, skips, and weakened assertions.
-- Optional independent reviewer: run `code-review` in a separate process only when
-  the user asks for it, never as the default.
-- Parallel lanes in separate git worktrees.
-- A PR task and a GitHub Actions trigger.
-- Cost and token rollup per run.
-- Disposable runner mode (container or microVM).
-- Package a signed release and publish to npm or a git tag so
-  `pi update --extensions` can move it.
+The independent audit changed the sequence. See [ROADMAP.md](ROADMAP.md) and
+[AGY-AUDIT.md](AGY-AUDIT.md).
+
+- **v0.4.0** — tighten the single loop: retry cap + `BLOCKED` + `/factory replan`,
+  zero-test guard, baseline diff, Jev review payload, expanded test-command
+  guard.
+- **v0.4.1** — risk tiers (`contained`/`wide`/`irreversible`) and an independent
+  gate in a fresh subprocess or human approval.
+- **v0.4.2** — curated, bounded learning edge (`CONSTRAINTS.md`, max 30 rules).
+- **v0.5** — read-only parallel scouts only.
+- **v1.0** — parallel writers/worktrees only if metrics demand it.
+
+The AGY audit is correct that v0.5's splitter + worktrees + merge node is
+premature for a single-ticket state file. It is deferred, not cancelled.
