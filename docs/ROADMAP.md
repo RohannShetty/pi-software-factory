@@ -9,7 +9,8 @@ Next: **v0.5.2a/b**, then metrics before **v0.6.0** read-only fan-out.
 The audits are in [AGY-AUDIT.md](AGY-AUDIT.md), [AGY-AUDIT-2.md](AGY-AUDIT-2.md),
 and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The response and next-release plan is
 [AGY-AUDIT-3-RESPONSE.md](AGY-AUDIT-3-RESPONSE.md). The Pi build prompt is
-[V0.5.2-BUILD-PROMPT.md](V0.5.2-BUILD-PROMPT.md); its independent review is
+[V0.5.2-BUILD-PROMPT.md](V0.5.2-BUILD-PROMPT.md); its current snapshot is
+[V0.5.2-CURRENT-DELTA.md](V0.5.2-CURRENT-DELTA.md), and its independent review is
 [AGY-PROMPT-REVIEW.md](AGY-PROMPT-REVIEW.md).
 
 ## AGY audit #2 — accepted critical/high findings
