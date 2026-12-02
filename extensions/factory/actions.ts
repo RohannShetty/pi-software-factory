@@ -196,6 +196,10 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
   }
 
   if (sub === "reset") {
+    if (!ctx.hasUI) {
+      ctx.ui.notify("Reset requires interactive confirmation.", "warning");
+      return { action: "handled" as const };
+    }
     const loaded = safeReadState(ctx.cwd);
     const state = loaded.state;
     if (!state && !loaded.error) {

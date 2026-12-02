@@ -66,7 +66,6 @@ export default function factoryExtension(pi: ExtensionAPI) {
           "record_browser",
           "record_review",
           "record_retro",
-          "reset",
         ],
       }),
       title: Type.Optional(Type.String()),
@@ -96,13 +95,13 @@ export default function factoryExtension(pi: ExtensionAPI) {
   });
 
   pi.on("tool_call", async (event, ctx) => {
-    if (isToolCallEventType("bash", event)) {
+    if (isToolCallEventType("bash", event) || isToolCallEventType("powershell", event)) {
       const command = String((event.input as any)?.command || "");
-      if (/\.factory[\\/](state|config)\.json|\.pi[\\/]agent[\\/]factory[\\/]secret|FACTORY_SECRET_FILE/i.test(command)) {
+      if (/\.factory[\\/](state|config)\.json|\.pi[\\/]agent[\\/]factory[\\/](?:secret|config\.json)|FACTORY_SECRET_FILE/i.test(command)) {
         return {
           block: true,
           reason:
-            "Factory gate: state/config and the HMAC secret are harness-owned. Do not read, write, move, or delete them with bash.",
+            "Factory gate: state/config and the HMAC secret are harness-owned. Do not read, write, move, or delete them with a shell.",
         };
       }
       return;

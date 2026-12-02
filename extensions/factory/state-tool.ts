@@ -5,17 +5,17 @@ import { analyzeTestOutput, isUiPath, relativeToCwd, validateBrowserEvidence, va
 import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, testTampering } from "../../lib/git.js";
 import { jevGate } from "../../lib/jev-gates.js";
 import { independentReview } from "../../lib/review.js";
-import { advance, createState, now, readState, recoverToFix, resetState, summary, writeState } from "../../lib/state.js";
+import { advance, createState, now, readState, recoverToFix, summary, writeState } from "../../lib/state.js";
 import { runShell, saveLog, tail, text } from "../../lib/shell.js";
 import { createFollowUpTickets } from "./actions.js";
 
-const RISKS = new Set(["contained", "wide", "irreversible"]);
+const RISK_RANK: Record<string, number> = { contained: 0, wide: 1, irreversible: 2 };
 
 function hasHumanApproval(state: any) {
   return Array.isArray(state.evidence?.humanApprovals) && state.evidence.humanApprovals.length > 0;
 }
 
-function reviewPrompt(state: any, cwd: string, reviewText: string, config: any) {
+function reviewPrompt(state: any, cwd: string, reviewText: string) {
   const diff = [diffStat(cwd, state.spec.baseSha), diffExcerpt(cwd, state.spec.baseSha, 12000)]
     .filter(Boolean)
     .join("\n\n");
@@ -75,11 +75,6 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
 
   if (params.action === "status") return text(summary(state));
 
-  if (params.action === "reset") {
-    resetState(cwd);
-    return text("Factory state reset.");
-  }
-
   if (params.action === "start") {
     if (state && state.stage !== "DONE") {
       return text(`A ticket is already active at ${state.stage}. Reset it first.`);
@@ -108,7 +103,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (!verifyVerdict.ok) return text(`verifyCommand rejected: ${verifyVerdict.reason}`);
 
     const risk = String(params.risk || state.spec.risk || "contained");
-    if (!RISKS.has(risk)) {
+    if (!Object.hasOwn(RISK_RANK, risk)) {
       return text("risk must be contained, wide, or irreversible.");
     }
     if (risk !== "contained" && !params.verifyCommand) {
@@ -118,6 +113,10 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       return text(`${risk} tickets require verifyCommand to be the full suite, not the same targeted command.`);
     }
 
+    if (state.stage === "SPEC" && RISK_RANK[risk] < RISK_RANK[state.spec.risk]) {
+      return text("Cannot downgrade the risk of an existing spec.");
+    }
+    state.evidence.humanApprovals = [];
     state.spec.acceptance = acceptance;
     state.spec.testCommand = params.testCommand;
     state.spec.verifyCommand = chosenVerify;
@@ -434,7 +433,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       const independent = await independentReview({
         cwd,
         model: config.roles?.reviewer,
-        prompt: reviewPrompt(state, cwd, reviewText, config),
+        prompt: reviewPrompt(state, cwd, reviewText),
         timeoutMs: Number(config.limits?.independentReviewTimeoutMs || 180000),
       });
       state.evidence.independentReview = {
