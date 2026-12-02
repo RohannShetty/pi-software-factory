@@ -103,6 +103,9 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (!params.testCommand) return text("set_spec requires testCommand, for example `npm test`.");
     const commandVerdict = validateTestCommand(params.testCommand);
     if (!commandVerdict.ok) return text(commandVerdict.reason);
+    const chosenVerify = params.verifyCommand || params.testCommand;
+    const verifyVerdict = validateTestCommand(chosenVerify);
+    if (!verifyVerdict.ok) return text(`verifyCommand rejected: ${verifyVerdict.reason}`);
 
     const risk = String(params.risk || state.spec.risk || "contained");
     if (!RISKS.has(risk)) {
@@ -117,7 +120,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
 
     state.spec.acceptance = acceptance;
     state.spec.testCommand = params.testCommand;
-    state.spec.verifyCommand = params.verifyCommand || params.testCommand;
+    state.spec.verifyCommand = chosenVerify;
     state.spec.risk = risk;
     if (params.timeoutMs !== undefined) {
       const timeout = Number(params.timeoutMs);
@@ -437,7 +440,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (state.spec.risk === "irreversible" && !hasHumanApproval(state)) {
       return text("Irreversible ticket has no recorded human approval. Run /factory approve first.");
     }
-    const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd);
+    const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd) as any;
     if (!verdict.ok) return text(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
 
     const config = loadConfigFor(cwd);
@@ -490,7 +493,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
 
   if (params.action === "record_retro") {
     if (state.stage !== "RETRO") return text(`record_retro requires RETRO, current stage is ${state.stage}.`);
-    const verdict = validateRetroArtifact(params.path || ".factory/retro.md", cwd);
+    const verdict = validateRetroArtifact(params.path || ".factory/retro.md", cwd) as any;
     if (!verdict.ok) return text(`${verdict.reason}\nWrite the retro to .factory/retro.md first.`);
     const constraint = String(params.constraint || "").trim();
     if (constraint.length > 160) return text("constraint must be 160 characters or fewer.");

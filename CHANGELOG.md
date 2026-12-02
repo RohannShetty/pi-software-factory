@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.1] - 2026-12-03
+
+- Validate `verifyCommand` with the same masked-success/zero-test guard as
+  `testCommand`.
+- Type-cast review/retro verdicts after the split so the modules are closer to a
+  clean `tsc` pass.
+- Release workflow is idempotent when the GitHub Release already exists, and no
+  longer hides an npm publish failure.
+
 ## [0.5.0] - 2026-12-03
 
 Risk tiers, an independent reviewer, decomposition, and the capped learning edge.
