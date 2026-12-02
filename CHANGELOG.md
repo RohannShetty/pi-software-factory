@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0] - 2026-12-03
+
+Risk tiers, an independent reviewer, decomposition, and the capped learning edge.
+
+- `extensions/factory/index.ts` is now a 161-line wiring layer. The tool logic
+  lives in `state-tool.ts`, command/approval logic in `actions.ts`, TUI in
+  `ui.ts`; shell, Jev gates, and independent review live under `lib/`.
+- `set_spec` accepts `risk: contained | wide | irreversible`.
+  - `contained`: existing gates.
+  - `wide`: requires a distinct full-suite `verifyCommand` and a fresh-process
+    independent review before REVIEW passes.
+  - `irreversible`: requires `/factory approve` at SPEC; headless sessions fail
+    closed. There is no agent-callable approval action.
+- Independent review spawns a fresh `pi -p` process with the scrubbed ticket,
+  acceptance criteria, diff, and worker review. The parent model cannot approve
+  its own work by switching models in-session.
+- Jev answers now record `confidence`; an optional `gateOnLowConfidence` floor
+  can fail closed. Off by default.
+- `record_retro` accepts one optional `constraint` (max 160 chars), deduped and
+  capped at 30 rules in `docs/factory/CONSTRAINTS.md`.
+- `summary` and the agent context show risk, approval state, independent review,
+  and the verify command.
+
 ## [0.4.1] - 2026-12-02
 
 Critical correctness patch from AGY audit #2.

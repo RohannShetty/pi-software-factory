@@ -19,13 +19,13 @@ for UI changes, browser evidence.
 Git, pinned:
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.4.1
+pi install git:github.com/RohannShetty/pi-software-factory@v0.5.0
 ```
 
 npm:
 
 ```bash
-pi install npm:pi-software-factory-gated@0.4.1
+pi install npm:pi-software-factory-gated@0.5.0
 ```
 
 Local checkout:
@@ -59,6 +59,7 @@ Then, inside a repository:
 | `/factory status` | Shows stage, spec, evidence, next action |
 | `/factory resume` | Continues the active ticket |
 | `/factory replan` | Re-specs a BLOCKED ticket, preserving attempts |
+| `/factory approve` | Human sign-off for an `irreversible` ticket at SPEC |
 | `/factory setup` | Walkthrough: ego, Jev, role models |
 | `/factory settings` | Edit project settings |
 | `/factory roles` | Pick a model for each role |
@@ -83,8 +84,21 @@ If FIX fails three times, the ticket moves to **BLOCKED**. Edits are locked and
 `/factory replan` returns to SPEC with the attempt log preserved.
 
 Jev is used as a typed judge at the evidence and review gates. If Jev is not
-configured or is unreachable, the gate records `skipped` and falls back to the
-deterministic checks. Non-contained risk tiers, added in v0.4.1, will fail closed.
+configured or is unreachable, a `contained` ticket records `skipped` and falls
+back to the deterministic checks. `wide` and `irreversible` tickets fail closed.
+
+## Risk tiers
+
+`factory_state set_spec` accepts `risk`:
+
+| Risk | Extra gate |
+|---|---|
+| `contained` | Current gates |
+| `wide` | Distinct full-suite `verifyCommand` + fresh-process independent review |
+| `irreversible` | Human `/factory approve` at SPEC, then the wide gates; headless fails closed |
+
+The independent reviewer runs `pi -p` in a fresh process with the ticket, diff,
+and worker review. It is not the worker switching models in the same session.
 
 ## Jev profiles
 
@@ -164,7 +178,7 @@ How the package itself updates depends on how it was installed:
 |---|---|
 | Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
 | Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
-| npm (`pi install npm:pi-software-factory-gated@0.4.1`) | `pi update --extensions`; exact pins do not move |
+| npm (`pi install npm:pi-software-factory-gated@0.5.0`) | `pi update --extensions`; exact pins do not move |
 
 Vendored skills are copies, not a live dependency. They update only when you run
 `/factory update --apply` and commit the result.
@@ -204,14 +218,16 @@ and the agent is told to run `/factory init` before inventing domain language.
 - [SECURITY.md](SECURITY.md)
 - [docs/RELEASING.md](docs/RELEASING.md)
 
-## Limitations in v0.4.0
+## Limitations in v0.5.0
 
 - The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
   write source files; read the diff before approving. `.factory/state.json` is
   the exception: direct writes are blocked and the file is HMAC-signed.
-- The reviewer is a separate agent run, not an automatic child process. The
-  harness requires the review artifact but does not spawn the reviewer itself.
-- Jev gates are advisory when no key is configured.
+- For `contained` tickets, the worker still writes the review itself. `wide` and
+  `irreversible` tickets add a fresh-process independent reviewer; `irreversible`
+  also requires `/factory approve` in an interactive session.
+- Jev gates are advisory for `contained` when no key is configured. `wide` and
+  `irreversible` fail closed when Jev is unavailable.
 - `/factory fix` needs an interactive or RPC session. Print mode exits before a
   follow-up turn can start.
 - The vendored skills update only through `/factory update --apply`; they are not

@@ -21,11 +21,11 @@ critical/high findings:
 | RED_TEST accepted zero-test/command-error exits | **Fixed**: `analyzeTestOutput` rejects exit 5, 0-test signatures, 127/9009 |
 | UI detection bypassed by commits | **Fixed**: `baseSha` + baseline dirty files + `git diff --name-only baseSha` |
 | Retry cap was dead config | **Fixed**: `BLOCKED` stage, `fixAttempts[]`, `/factory replan` |
-| Roles/review same-model | **Open**: scheduled v0.4.1 independent subprocess/human gate |
+| Roles/review same-model | **Fixed in v0.5.0**: `wide`/`irreversible` run a fresh-process independent reviewer; `irreversible` also needs `/factory approve`. |
 | Bash can write source/read HMAC secret | **Open**: documented trusted-local limit |
 | v0.5 worktrees conflict with single state | **Deferred**: v1.0+, read-only scouts first |
-| `wide` has no delta over `contained` | **Open**: v0.4.1 risk tiers |
-| Append-only constraints rot | **Open**: v0.4.2 capped/curated learning edge |
+| `wide` has no delta over `contained` | **Fixed in v0.5.0**: full verify + independent review |
+| Append-only constraints rot | **Fixed in v0.5.0**: optional single rule, deduped, 30-rule cap |
 | `validateTestCommand` gaps | **Fixed**: `--passWithNoTests`, `exit 0`, `process.exit(0)` |
 | README stale npm name | **Fixed**; release workflow visibility still open |
 

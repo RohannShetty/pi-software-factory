@@ -40,15 +40,17 @@ not an oversight.
 
 ```
 Pi process
-  extensions/factory/index.ts
-    /factory command
-    factory_state tool
-    tool_call gate (edit/write)
-    before_agent_start context injection
+  extensions/factory/index.ts        ~160-line wiring: command, tool, hooks
+    extensions/factory/actions.ts    /factory router + approval + follow-ups
+    extensions/factory/state-tool.ts factory_state actions + risk gates
+    extensions/factory/ui.ts         setup/settings/roles/doctor menus
       |
-      +-- lib/state.js      stage machine + atomic JSON state
+      +-- lib/state.js      stage machine + signed atomic JSON state
       +-- lib/gates.js      edit/artifact/browser rules
       +-- lib/jev.js        provider-agnostic System One client
+      +-- lib/jev-gates.js  one atomic typed question per gate
+      +-- lib/review.js     fresh-process independent reviewer
+      +-- lib/shell.js      command exec + evidence logs
       +-- lib/ego.js        ego-browser availability + verification prompt
       +-- lib/prompt.js     kickoff and per-turn context
       +-- lib/config.js     defaults + factory.config.json merge
@@ -207,10 +209,9 @@ The independent audit changed the sequence. See [ROADMAP.md](ROADMAP.md) and
   guard.
 - **v0.4.1** — AGY audit #2 correctness patch: `planVersion`, browser VERIFY
   checks, strict Jev choices, git/test-output hardening, env-failure cap.
-- **v0.4.2** — risk tiers (`contained`/`wide`/`irreversible`) and an independent
-  gate in a fresh subprocess or human approval.
-- **v0.4.3** — curated, bounded learning edge (`CONSTRAINTS.md`, max 30 rules).
-- **v0.5** — read-only parallel scouts only.
+- **v0.5.0** — decomposition, risk tiers, fresh-process independent review,
+  Jev confidence floor, capped learning edge.
+- **v0.6.0** — read-only parallel scouts only.
 - **v1.0** — parallel writers/worktrees only if metrics demand it.
 
 The AGY audit is correct that v0.5's splitter + worktrees + merge node is

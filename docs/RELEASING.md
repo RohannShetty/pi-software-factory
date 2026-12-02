@@ -30,7 +30,7 @@ Then verify the tarball contains:
 ## Tag and release
 
 ```bash
-git tag v0.4.1
+git tag v0.5.0
 git push origin main --tags
 ```
 
@@ -50,8 +50,8 @@ publish is skipped.
 
 | Channel | How it updates |
 |---|---|
-| `pi install git:github.com/RohannShetty/pi-software-factory@v0.4.1` | `pi update --extensions` |
-| `pi install npm:pi-software-factory-gated@0.4.1` | `pi update --extensions`; exact pin does not move |
+| `pi install git:github.com/RohannShetty/pi-software-factory@v0.5.0` | `pi update --extensions` |
+| `pi install npm:pi-software-factory-gated@0.5.0` | `pi update --extensions`; exact pin does not move |
 | `pi install D:/github_softwares/pi-software-factory` | `git pull`, then `/reload` |
 
 ## Vendored skills

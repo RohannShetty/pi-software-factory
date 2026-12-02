@@ -172,3 +172,30 @@ elapsed: 70s
 
 The stricter browser/VERIFY, Jev-choice, git, and test-output paths did not block
 the happy path.
+
+## 11. v0.5.0 live run and independent reviewer
+
+After the decomposition, risk tiers, and independent gate:
+
+```text
+model: opencode-go/deepseek-v4.1-flash
+tools: factory_state x7, read x7, edit x1, write x2, ls x4, bash x1, find x1
+stage: DONE
+state: signed
+risk: contained
+planVersion: 1
+changedFiles: src/cart.js
+elapsed: 60.6s
+```
+
+Fresh-process reviewer smoke test:
+
+```text
+entry: C:/Users/$hetty/.pi/agent/bin/pi-launcher.js
+model: opencode-go/deepseek-v4.1-flash
+args: -p ... --model ... --no-mcp --no-extensions --no-session --tools read,bash
+result: {"ok":true,"decision":{"verdict":"PASS","blocking":[],"notes":"smoke"}}
+```
+
+The reviewer is a separate OS process with a scrubbed brief, not the worker
+calling `pi.setModel` in the same session.

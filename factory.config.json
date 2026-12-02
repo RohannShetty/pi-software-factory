@@ -13,7 +13,9 @@
     "profile": "auto",
     "model": null,
     "timeoutMs": 20000,
-    "gateOnInsufficientEvidence": true
+    "gateOnInsufficientEvidence": true,
+    "gateOnLowConfidence": false,
+    "minConfidence": 0.5
   },
   "ego": {
     "enabled": true,

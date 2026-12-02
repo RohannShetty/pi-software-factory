@@ -1,13 +1,14 @@
 ---
 name: factory-review
-description: Review a factory diff against standards and the ticket spec, in one turn, without subagents. Use at the REVIEW gate.
+description: Review a factory diff against standards and the ticket spec in one turn. Use at the REVIEW gate; the harness adds an independent reviewer for wide/irreversible tickets.
 ---
 
 # Factory Review
 
-This is the reliable REVIEW procedure for the factory loop. It runs in the
-current turn and writes one artifact. Do **not** spawn subagents; async review
-runs are what make the gate stall.
+This is the worker's REVIEW procedure. It runs in the current turn and writes one
+artifact. Do **not** spawn subagents yourself; the harness runs a fresh-process
+independent reviewer for `wide` and `irreversible` tickets after you call
+`record_review`. Async subagents are what make the gate stall.
 
 ## Inputs
 

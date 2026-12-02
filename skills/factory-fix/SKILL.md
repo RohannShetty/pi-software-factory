@@ -30,7 +30,9 @@ Use the vendored upstream skills rather than reinventing their procedures:
    - `testCommand`: the **smallest** command that proves this change, not the full suite
    - `verifyCommand`: the full suite, if it is different
    - `timeoutMs`: only when the suite needs more than 5 minutes (5,000–1,800,000)
+   - `risk`: `contained` (default), `wide`, or `irreversible`
    - `ui: true` only if the change is visible in a browser
+   For `wide` and `irreversible`, `verifyCommand` must be the full suite and must differ from `testCommand`. For `irreversible`, stop after `set_spec` and ask the human to run `/factory approve`; do not edit source before that approval.
 3. **Write the red test.** Follow `tdd`: test at a public seam, use an independent expected value, and do not mock internals. Only test files are writable in RED_TEST.
 4. **Prove red.** Call `factory_state` with `action: "run_test"`. A passing test is rejected; fix the test until it fails for the right reason.
 5. **Fix the source.** Make the smallest change that satisfies the spec. Never weaken, skip, or delete the test.
@@ -38,8 +40,8 @@ Use the vendored upstream skills rather than reinventing their procedures:
 7. **Verify.**
    - UI change: use the `factory-verify` skill, drive the app with `ego-browser`, capture a screenshot, then call `factory_state` with `action: "record_browser"`.
    - Non-UI change: call `factory_state` with `action: "record_verify"`.
-8. **Review.** Use the `factory-review` skill. Review the diff yourself in this turn; do not spawn subagents. Save `.factory/review.md` with `## Standards`, `## Spec`, `## Follow-ups` (`None` or `- [ ] ...`), and a final `Verdict: PASS` line, then call `factory_state` with `action: "record_review"`.
-9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with explicit `Root cause:` and `Prevention:` sections, then call `factory_state` with `action: "record_retro"`.
+8. **Review.** Use the `factory-review` skill. Review the diff yourself in this turn; do not spawn subagents. Save `.factory/review.md` with `## Standards`, `## Spec`, `## Follow-ups` (`None` or `- [ ] ...`), and a final `Verdict: PASS` line, then call `factory_state` with `action: "record_review"`. For `wide`/`irreversible` the harness spawns a fresh independent reviewer; wait for its verdict.
+9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with explicit `Root cause:` and `Prevention:` sections, then call `factory_state` with `action: "record_retro"`. Optionally pass one durable `constraint` (max 160 chars); it is deduped and capped at 30 rules.
 
 ## Rules
 

@@ -278,9 +278,15 @@ hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
         "Prevention: keep the leaf and aggregate tests; both fail immediately if quantity is ignored again.",
       ].join("\n"),
     );
-    const retro = await invoke({ action: "record_retro", path: ".factory/retro.md" });
+    const retro = await invoke({
+      action: "record_retro",
+      path: ".factory/retro.md",
+      constraint: "Keep quantity checks at both the leaf and aggregate levels.",
+    });
     assert.match(retro.content[0].text, /Ticket complete/);
     assert.equal(readState(cwd).stage, "DONE");
+    const constraints = readFileSync(join(cwd, "docs", "factory", "CONSTRAINTS.md"), "utf8");
+    assert.match(constraints, /Keep quantity checks at both the leaf and aggregate levels\./);
   } finally {
     delete process.env.FACTORY_JEV_DISABLED;
     rmSync(cwd, { recursive: true, force: true });
@@ -361,6 +367,92 @@ hostTest("blocks after max fix attempts and replan preserves the attempt log", a
     const newPlanAttempt = await invoke({ action: "run_test" }); // first FIX failure on plan v2
     assert.equal(readState(cwd).stage, "FIX");
     assert.match(newPlanAttempt.content[0].text, /attempt 1\/3/);
+  } finally {
+    delete process.env.FACTORY_JEV_DISABLED;
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+hostTest("irreversible tickets need an interactive human approval", async () => {
+  const jiti = createJiti(import.meta.url, {
+    interopDefault: true,
+    alias: {
+      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
+      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
+    },
+  });
+  const mod = await jiti.import(
+    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
+  );
+  const commands = {};
+  const tools = {};
+  const sent = [];
+  const notifications = [];
+  const pi = {
+    registerCommand: (name, options) => {
+      commands[name] = options;
+    },
+    registerTool: (definition) => {
+      tools[definition.name] = definition;
+    },
+    on: () => {},
+    sendUserMessage: (message) => sent.push(message),
+  };
+  mod.default(pi);
+
+  const cwd = mkdtempSync(join(tmpdir(), "factory-approval-"));
+  const ctx = {
+    cwd,
+    hasUI: false,
+    isIdle: () => true,
+    ui: {
+      notify: (message) => notifications.push(String(message)),
+      setStatus: () => {},
+      setWidget: () => {},
+      confirm: async () => true,
+      input: async () => "",
+    },
+  };
+  const invoke = (params) => tools.factory_state.execute("test", params, null, null, ctx);
+  process.env.FACTORY_JEV_DISABLED = "1";
+
+  try {
+    await invoke({ action: "start", title: "rewrite the billing schema" });
+    const noVerify = await invoke({
+      action: "set_spec",
+      acceptance: ["the migration is reversible"],
+      testCommand: "npm test",
+      risk: "wide",
+    });
+    assert.match(noVerify.content[0].text, /verifyCommand/);
+    const sameVerify = await invoke({
+      action: "set_spec",
+      acceptance: ["the migration is reversible"],
+      testCommand: "npm test",
+      verifyCommand: "npm test",
+      risk: "wide",
+    });
+    assert.match(sameVerify.content[0].text, /full suite/);
+
+    const spec = await invoke({
+      action: "set_spec",
+      acceptance: ["the migration is reversible"],
+      testCommand: "npm test",
+      verifyCommand: "npm run verify",
+      risk: "irreversible",
+    });
+    assert.equal(readState(cwd).stage, "SPEC");
+    assert.match(spec.content[0].text, /\/factory approve/);
+
+    await commands.factory.handler("approve", ctx);
+    assert.equal(readState(cwd).stage, "SPEC");
+    assert.match(notifications.join("\n"), /interactive confirmation/);
+
+    ctx.hasUI = true;
+    await commands.factory.handler("approve", ctx);
+    assert.equal(readState(cwd).stage, "RED_TEST");
+    assert.equal(readState(cwd).evidence.humanApprovals.length, 1);
+    assert.equal(sent.length, 1);
   } finally {
     delete process.env.FACTORY_JEV_DISABLED;
     rmSync(cwd, { recursive: true, force: true });

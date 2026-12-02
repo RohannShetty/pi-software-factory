@@ -1,8 +1,8 @@
 # Roadmap — after the AGY audits
 
-Status: **v0.4.0 shipped**, **v0.4.1** patched the live regressions found by the
-second AGY audit. Next: **v0.4.2** risk tiers + independent gate, starting with
-the `index.ts` decomposition the audit demanded.
+Status: **v0.5.0** ships the C1 decomposition, risk tiers, fresh-process
+independent reviewer, optional Jev confidence floor, and the capped learning
+edge. Next: **v0.6.0** read-only fan-out, only after metrics justify it.
 
 The audits are in [AGY-AUDIT.md](AGY-AUDIT.md) and
 [AGY-AUDIT-2.md](AGY-AUDIT-2.md). The self-review is in
@@ -12,26 +12,25 @@ The audits are in [AGY-AUDIT.md](AGY-AUDIT.md) and
 
 | Finding | Response |
 |---|---|
-| C1: `index.ts` is 1,093 lines and mixes six layers | **Accepted**: split `lib/shell.js`, `lib/jev-gates.js`, `extensions/factory/ui.ts`, `extensions/factory/actions.ts` before v0.4.2 features. |
+| C1: `index.ts` is 1,093 lines and mixes six layers | **Fixed in v0.5.0**: 161-line entrypoint; `lib/shell.js`, `lib/jev-gates.js`, `lib/review.js`, `extensions/factory/{actions,state-tool,ui}.ts`. |
 | C2: `/factory replan` immediately re-blocks and overwrites `baseSha` | **Fixed in v0.4.0a**: `planVersion`, per-version attempts, immutable baseline, cleared spec/evidence on replan. |
 | C3: `record_browser` bypasses tamper/changedFiles/verify | **Fixed in v0.4.0a**: the browser path now runs the same diff, tamper, and `verifyCommand` checks. |
 | C4: Jev null choice passes; follow-ups written before gate | **Fixed in v0.4.0a**: strict choice validation, no `answers` fallback, follow-ups only after `gate.ok`. |
 | H1: git untracked/rename/unborn/staged gaps | **Partly fixed**: `--no-renames`, `--relative`, staged fallback, untracked test scan, rename order. Pre-existing dirty edits re-edited during a ticket remain a known gap. |
 | H2: test output false positives/negatives | **Fixed in v0.4.0a**: exact `# tests 0`, Mocha/RSpec/Jest/Deno/unittest patterns, pytest 2/4, all-skipped, more masked commands. |
 | H3: unbounded timeout/env failure loop | **Fixed in v0.4.0a**: `run_test` ignores per-call timeout, `envFailures` capped at 3. |
-| H4: `Type.Union` schema, unpinned deps, no tsc | **Partly fixed**: action schema is now `Type.Unsafe` string enum. Decomposition + `tsc --noEmit` still pending. |
-| H5: secret path, hidden npm failure, skill conflicts | **Partly fixed**: secret path blocked, `continue-on-error` removed, README fixed. Skill updates land with v0.4.2. |
+| H4: `Type.Union` schema, unpinned deps, no tsc | **Partly fixed**: action/risk schemas are `Type.Unsafe` string enums and the file is decomposed. `tsc --noEmit` is still pending. |
+| H5: secret path, hidden npm failure, skill conflicts | **Partly fixed**: secret path blocked, `continue-on-error` removed, README fixed. Skill text updates deferred. |
 | M1/M2: UI guards, DONE prompt leak, atomic writes, TimeoutError | **Fixed**: DONE no longer injected, state/config writes are unique-tmp atomic, stage validation after HMAC, TimeoutError handled. |
 
 ## What is still open
 
-- **C1 decomposition** — the next PR, before v0.4.2 features.
-- **Independent reviewer** — fresh `pi -p` subprocess with `process.execPath` +
-  `process.argv[1]`, not `pi.setModel`.
-- **Risk tiers** — `contained` / `wide` / `irreversible`; human approval only for
-  irreversible, fail closed for headless.
+- **`tsc --noEmit`** — the split modules typecheck under jiti's runtime, but the
+  package still lacks a compile-time gate.
 - **Scope/tamper** — weakened assertions and monorepo/submodule edge cases.
-- **Learning edge** — v0.4.3, capped and human-confirmed.
+- **Skill text** — `factory-fix`/`factory-review` still describe the old
+  same-turn review; update after the independent gate has a live metric.
+- **Read-only fan-out** — v0.6.0, only if metrics justify the coordination cost.
 
 
 ## Verdict
@@ -70,11 +69,11 @@ Two corrections to AGY:
 | 2 | `RED_TEST` accepts exit 5 / missing command | Fix in v0.4.0: zero-test and command-error guard in RED_TEST and FIX. |
 | 3 | UI check bypassed by commits and parses porcelain badly | Fix in v0.4.0: capture `baseSha` + baseline dirty files; use `git diff --name-only baseSha`. |
 | 4 | `maxFixAttempts` unused, no recovery path | Fix in v0.4.0: count failures, add `BLOCKED`, add `/factory replan`. |
-| 5 | Roles are theater; review is same-model | Fix in v0.4.2: isolated review subprocess or human approval for wide/irreversible. |
+| 5 | Roles are theater; review is same-model | Fix in v0.5.0: fresh-process independent review for wide/irreversible. |
 | 6 | Bash can write source and read the HMAC secret | Document as trusted-local limit; block secret paths; add diff verification at gates. |
 | 7 | v0.5 worktrees conflict with single state | Defer to v1.0+; read-only scout fan-out first. |
-| 8 | `wide` has no delta over `contained` | Define explicit deltas: full verify, diff audit, independent gate. |
-| 9 | Append-only constraints rot | Cap at 30 rules / 150 lines, opt-in, dedupe, prune. |
+| 8 | `wide` has no delta over `contained` | Fixed in v0.5.0: full verify, diff audit, independent gate. |
+| 9 | Append-only constraints rot | Fixed in v0.5.0: cap at 30 rules, dedupe, single optional rule per retro. |
 | 10 | `validateTestCommand` misses masked-green patterns | Expand patterns in v0.4.0. |
 | 11 | Stale npm name and silent npm publish failure | Fix README; make npm publish visible/skipped, not hidden. |
 
@@ -114,34 +113,24 @@ The smallest slice that fixes real failures already observed.
 a zero-test run cannot turn red or green; a committed UI change still triggers
 ego; Jev sees the review it is judging.
 
-### v0.4.2 — risk tier and independent gate
+### v0.5.0 — decomposition, risk tiers, independent gate, learning edge
 
 - `risk: "contained" | "wide" | "irreversible"` on `set_spec`.
 - `contained`: current gates.
-- `wide`: full verify, diff audit, independent review.
-- `irreversible`: explicit human approval at SPEC and before DONE.
-- Independent review runs in a **fresh subprocess** (`pi -p` or RPC) with a scrubbed
-  brief, not just `pi.setModel` in the same session.
+- `wide`: full verify, diff audit, fresh-process independent review.
+- `irreversible`: explicit human approval at SPEC; headless fails closed.
+- Independent review runs in a **fresh `pi -p` subprocess** with a scrubbed
+  brief, not `pi.setModel` in the same session.
 - Fail closed when Jev or the independent reviewer is unavailable for
   wide/irreversible.
+- Jev confidence is recorded; an optional floor can fail closed.
+- `record_retro` accepts one optional constraint, deduped and capped at 30.
 
 **Done when:** a wide ticket cannot reach DONE on the same model's self-review;
-an irreversible ticket cannot pass without a recorded human approval.
-
-### v0.4.3 — curated learning edge
-
-- `record_retro` accepts an optional `constraint` (single rule, max 160 chars).
-- Append only when non-empty and not a duplicate.
-- Cap `docs/factory/CONSTRAINTS.md` at 30 rules / 150 lines; require pruning when
-  full.
-- `set_spec` and `buildKickoffPrompt` read the active constraints.
-- Do not auto-append every retro. The human or reviewer chooses what becomes a
-  standing rule.
-
-**Done when:** a confirmed constraint changes the next ticket's brief, and the
+an irreversible ticket cannot pass without a recorded human approval; the
 constraints file stays small.
 
-### v0.5 — read-only fan-out only
+### v0.6.0 — read-only fan-out only
 
 - Parallel `scout`/`researcher` subagents for read-heavy work.
 - No parallel code writers.
@@ -161,7 +150,7 @@ constraints file stays small.
 - A generic graph engine.
 - A 20-node course framework.
 - Parallel code-writing swarms.
-- Confidence-score gating.
+- Unconditional confidence-score gating. A confidence floor is opt-in only.
 - An append-only memory that grows forever.
 - A second package name or a fork of Pi.
 

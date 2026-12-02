@@ -24,7 +24,7 @@ The package itself is a Pi package, not a fork:
 
 | What | Link | Used for |
 |---|---|---|
-| `pi-subagents` | https://pi.dev/packages?name=pi-subagents | Isolated subagent runs; planned for v0.4.2 independent review |
+| `pi-subagents` | https://pi.dev/packages?name=pi-subagents | Reference for isolated subagents; the independent reviewer uses a fresh `pi -p` process instead |
 | `@alexlikevibe/pi-jev` | https://www.npmjs.com/package/@alexlikevibe/pi-jev | Reference for calling Jev from Pi |
 | `ego-browser` skill | https://lite.ego.app/ | Real-browser verification |
 | `pi-lens` | https://www.npmjs.com/package/pi-lens | LSP diagnostics in the Pi UI |
@@ -82,9 +82,9 @@ Vercel AI Gateway, and a custom endpoint. It sends `POST /systemone` with
 
 TypeSafe’s own guidance is to ask **atomic** questions and compose the answers in
 code, not one broad “judge everything” question. Our review/browser gates are
-still broad; decomposing them into independent questions is a v0.4.2 improvement.
-The docs also expose `confidence` per answer; v0.4.1 records the choice but does
-not yet enforce a confidence floor.
+still broad; decomposing them into independent questions is a future improvement.
+The docs also expose `confidence` per answer; v0.5.0 records it and offers an
+optional fail-closed floor (`gateOnLowConfidence` + `minConfidence`).
 
 ## ego(lite)
 
