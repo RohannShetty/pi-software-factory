@@ -5,7 +5,7 @@ import { analyzeTestOutput, isUiPath, relativeToCwd, validateBrowserEvidence, va
 import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, testTampering } from "../../lib/git.js";
 import { jevGate } from "../../lib/jev-gates.js";
 import { independentReview } from "../../lib/review.js";
-import { advance, createState, now, readState, resetState, summary, writeState } from "../../lib/state.js";
+import { advance, createState, now, readState, recoverToFix, resetState, summary, writeState } from "../../lib/state.js";
 import { runShell, saveLog, tail, text } from "../../lib/shell.js";
 import { createFollowUpTickets } from "./actions.js";
 
@@ -284,25 +284,23 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     return text(`${summary(state)}\n\nGreen test recorded. Record verification evidence next.`);
   }
 
+  const reject = (reason: string) => {
+    recoverToFix(state, reason);
+    writeState(cwd, state);
+    return text(`${reason}\n${summary(state)}`);
+  };
+
   if (params.action === "record_verify") {
     if (state.stage !== "VERIFY") return text(`record_verify requires VERIFY, current stage is ${state.stage}.`);
     if (!state.evidence.greenTest || state.evidence.greenTest.status !== "passed") {
-      return text("No passing test evidence. Run run_test in FIX first.");
+      return reject("No passing test evidence. Run run_test in FIX first.");
     }
     const config = loadConfigFor(cwd);
     const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
     const tampering = testTampering(cwd, state.spec.baseSha, changed);
     if (tampering.length > 0) {
       state.evidence.testTampering = tampering;
-      writeState(cwd, state);
-      return text(
-        [
-          "Rejected: the diff weakens or deletes tests.",
-          ...tampering.map((finding: string) => `- ${finding}`),
-          "",
-          "Restore the test coverage before recording verification.",
-        ].join("\n"),
-      );
+      return reject("Rejected: the diff weakens or deletes tests.\n" + tampering.join("\n"));
     }
     state.evidence.changedFiles = changed;
     const uiFiles = changed.filter((file: string) => isUiPath(file));
@@ -339,8 +337,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       };
       if (result.exitCode !== 0 || analysis.zeroTests || analysis.commandError) {
         state.evidence.commandVerify = verifyResult;
-        writeState(cwd, state);
-        return text(
+        return reject(
           [
             analysis.zeroTests
               ? "Verification command ran zero tests."
@@ -363,25 +360,17 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
   if (params.action === "record_browser") {
     if (state.stage !== "VERIFY") return text(`record_browser requires VERIFY, current stage is ${state.stage}.`);
     if (!state.evidence.greenTest || state.evidence.greenTest.status !== "passed") {
-      return text("No passing test evidence. Run run_test in FIX first.");
+      return reject("No passing test evidence. Run run_test in FIX first.");
     }
     const verdict = validateBrowserEvidence({ url: params.url, screenshot: params.screenshot }, cwd);
-    if (!verdict.ok) return text(verdict.reason);
+    if (!verdict.ok) return reject(verdict.reason);
 
     const config = loadConfigFor(cwd);
     const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
     const tampering = testTampering(cwd, state.spec.baseSha, changed);
     if (tampering.length > 0) {
       state.evidence.testTampering = tampering;
-      writeState(cwd, state);
-      return text(
-        [
-          "Rejected: the diff weakens or deletes tests.",
-          ...tampering.map((finding: string) => `- ${finding}`),
-          "",
-          "Restore the test coverage before recording browser evidence.",
-        ].join("\n"),
-      );
+      return reject("Rejected: the diff weakens or deletes tests.\n" + tampering.join("\n"));
     }
     state.evidence.changedFiles = changed;
 
@@ -400,8 +389,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
         at: now(),
       };
       if (verify.exitCode !== 0 || verifyAnalysis.zeroTests || verifyAnalysis.commandError) {
-        writeState(cwd, state);
-        return text(
+        return reject(
           [
             verifyAnalysis.zeroTests
               ? "Verification command ran zero tests."
@@ -426,10 +414,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       jevConfidence: gate.confidence ?? null,
       at: now(),
     };
-    if (!gate.ok) {
-      writeState(cwd, state);
-      return text(gate.reason);
-    }
+    if (!gate.ok) return reject(gate.reason);
     advance(state, "REVIEW", "Browser evidence recorded");
     writeState(cwd, state);
     return text(`${summary(state)}\n\nBrowser evidence recorded. Get an independent review.`);
@@ -441,7 +426,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       return text("Irreversible ticket has no recorded human approval. Run /factory approve first.");
     }
     const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd) as any;
-    if (!verdict.ok) return text(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
+    if (!verdict.ok) return reject(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
 
     const config = loadConfigFor(cwd);
     const reviewText = readFileSync(verdict.path, "utf8").slice(0, 8000);
@@ -460,8 +445,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
         at: now(),
       };
       if (!independent.ok) {
-        writeState(cwd, state);
-        return text(`Independent review failed: ${independent.reason}`);
+        return reject(`Independent review failed: ${independent.reason}`);
       }
     }
 
@@ -481,10 +465,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       followUps: [],
       at: now(),
     };
-    if (!gate.ok) {
-      writeState(cwd, state);
-      return text(gate.reason);
-    }
+    if (!gate.ok) return reject(gate.reason);
     (state.evidence.review as any).followUps = createFollowUpTickets(cwd, (verdict as any).followUps || []);
     advance(state, "RETRO", "Review recorded");
     writeState(cwd, state);
