@@ -198,7 +198,9 @@ async function startTicket(args: string, ctx: ExtensionContext) {
       return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd)) };
     }
     ctx.ui.notify(
-      `Factory already has ${state.ticket.id} at ${state.stage}. Use /factory reset first, or /factory resume.`,
+      state.stage === "BLOCKED"
+        ? `Factory ${state.ticket.id} is BLOCKED after repeated failures. Use /factory replan.`
+        : `Factory already has ${state.ticket.id} at ${state.stage}. Use /factory reset first, or /factory resume.`,
       "warning",
     );
     return { ok: false };

@@ -176,6 +176,8 @@ failure modes, and the revised roadmap. See [docs/AGY-AUDIT.md](docs/AGY-AUDIT.m
 for the independent AGY audit and [docs/ROADMAP.md](docs/ROADMAP.md) for our
 response and revised sequence. See [docs/AUDIT.md](docs/AUDIT.md) for the
 hardcore package audit. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for live runs.
+See [docs/REFERENCES.md](docs/REFERENCES.md) for every upstream tool, skill,
+package, and research link.
 
 ## State
 
