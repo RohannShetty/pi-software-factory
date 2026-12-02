@@ -1,6 +1,6 @@
 # Roadmap — after the AGY audits
 
-Status: **v0.5.0** ships the C1 decomposition, risk tiers, fresh-process
+Status: **v0.5.1** ships the C1 decomposition, risk tiers, fresh-process
 independent reviewer, optional Jev confidence floor, and the capped learning
 edge. Next: **v0.6.0** read-only fan-out, only after metrics justify it.
 
