@@ -135,6 +135,7 @@ test("rejects non-test commands and masked failures", () => {
 
 test("detects zero-test and command-error runs", () => {
   assert.equal(analyzeTestOutput("pytest", { exitCode: 5, stdout: "", stderr: "" }).zeroTests, true);
+  assert.equal(analyzeTestOutput("npm test", { exitCode: 5, stdout: "", stderr: "" }).zeroTests, false);
   assert.equal(analyzeTestOutput("node --test", { exitCode: 0, stdout: "# tests 0", stderr: "" }).zeroTests, true);
   assert.equal(analyzeTestOutput("jest", { exitCode: 0, stdout: "No tests found", stderr: "" }).zeroTests, true);
   assert.equal(analyzeTestOutput("go test", { exitCode: 0, stdout: "[no test files]", stderr: "" }).zeroTests, true);

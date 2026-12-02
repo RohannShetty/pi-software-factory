@@ -52,6 +52,19 @@ test("baseline dirty files are subtracted", () => {
   }
 });
 
+test("tracks the new path of a rename in dirtyFiles", () => {
+  const cwd = repo();
+  try {
+    writeFileSync(join(cwd, "src", "new-cart.js"), "export const total = 1;\n");
+    rmSync(join(cwd, "src", "cart.js"));
+    git(cwd, ["add", "-A"]);
+    const dirty = dirtyFiles(cwd);
+    assert.ok(dirty.includes("src/new-cart.js"), dirty.join(", "));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("detects test skips and deletions", () => {
   const cwd = repo();
   try {
