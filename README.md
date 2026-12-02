@@ -102,21 +102,28 @@ and worker review. It is not the worker switching models in the same session.
 
 ## Jev profiles
 
-Set one API key and the client auto-detects the provider:
+The supported stack is **TypeSafe** and **OpenCode Go**. Both are read from
+Pi's own auth store when no environment variable is set.
 
-| Profile | Key | Endpoint |
+| Profile | Credential | Endpoint |
 |---|---|---|
-| TypeSafe | `TYPESAFE_API_KEY` | `https://api.typesafe.ai/v1/systemone` |
-| OpenCode Zen | `OPENCODE_ZEN_API_KEY` | `https://opencode.ai/inference/systemone/v1/systemone` |
-| OpenRouter | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1/systemone` |
-| Vercel AI Gateway | `AI_GATEWAY_API_KEY` | `https://ai-gateway.vercel.sh/v1/systemone` |
+| TypeSafe (primary) | Pi auth `typesafe`, or `TYPESAFE_API_KEY` | `https://api.typesafe.ai/v1/systemone` |
+| OpenCode Go (Jev from the subscription) | Pi auth `opencode-go`, or `OPENCODE_API_KEY` | `https://opencode.ai/inference/systemone/v1/systemone` |
 
-Override with `factory.config.json` or environment:
+Auto-detection tries TypeSafe first, then OpenCode Go. To pin one:
 
 ```bash
-FACTORY_JEV_PROFILE=opencode-zen
+FACTORY_JEV_PROFILE=typesafe
+FACTORY_JEV_MODEL=jev-latest
+```
+
+```bash
+FACTORY_JEV_PROFILE=opencode-go
 FACTORY_JEV_MODEL=jev-1.13-free
 ```
+
+Only these two profiles are supported. `opencode-zen` is accepted only as a
+legacy alias for `opencode-go`.
 
 ## Browser verification
 

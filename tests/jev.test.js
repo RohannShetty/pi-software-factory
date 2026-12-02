@@ -27,20 +27,37 @@ test("auto-detects TypeSafe from environment", () => {
   assert.equal(config.apiKey, "test-key");
 });
 
-test("auto-detects OpenCode Zen when TypeSafe is absent", () => {
-  const config = resolveJevConfig({ OPENCODE_ZEN_API_KEY: "zen-key" }, { allowPiAuth: false });
-  assert.equal(config.profile, "opencode-zen");
+test("auto-detects OpenCode Go when TypeSafe is absent", () => {
+  const config = resolveJevConfig({ OPENCODE_API_KEY: "go-key" }, { allowPiAuth: false });
+  assert.equal(config.profile, "opencode-go");
   assert.match(config.baseUrl, /opencode\.ai/);
   assert.equal(config.model, "jev-1.13-free");
 });
 
+test("accepts opencode-zen as a legacy alias", () => {
+  const config = resolveJevConfig(
+    { OPENCODE_ZEN_API_KEY: "zen-key", FACTORY_JEV_PROFILE: "opencode-zen" },
+    { allowPiAuth: false },
+  );
+  assert.equal(config.profile, "opencode-go");
+});
+
 test("environment profile overrides an auto config value", () => {
   const config = resolveJevConfig(
-    { OPENROUTER_API_KEY: "or-key", FACTORY_JEV_PROFILE: "openrouter" },
+    { OPENCODE_API_KEY: "go-key", FACTORY_JEV_PROFILE: "opencode-go" },
     { profile: "auto" },
   );
-  assert.equal(config.profile, "openrouter");
-  assert.equal(config.model, "typesafe/jev-1.13");
+  assert.equal(config.profile, "opencode-go");
+  assert.equal(config.model, "jev-1.13-free");
+});
+
+test("has the corrected Vercel System One base URL", () => {
+  const config = resolveJevConfig(
+    { AI_GATEWAY_API_KEY: "vg-key", FACTORY_JEV_PROFILE: "vercel" },
+    { allowPiAuth: false },
+  );
+  assert.equal(config.profile, "vercel");
+  assert.equal(config.baseUrl, "https://ai-gateway.vercel.sh/typesafe/v1");
 });
 
 test("returns missing config when no key is present", () => {

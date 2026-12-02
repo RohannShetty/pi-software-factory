@@ -89,9 +89,7 @@ async function setJevProfileMenu(ctx: ExtensionContext) {
   const choice = await ctx.ui.select(`Jev profile (current: ${config.jev.profile})`, [
     "auto",
     "typesafe",
-    "opencode-zen",
-    "openrouter",
-    "vercel",
+    "opencode-go",
   ]);
   if (!choice) return;
   saveProjectConfig(ctx.cwd, { jev: { profile: choice } });

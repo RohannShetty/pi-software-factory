@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+- Jev stack corrected to **TypeSafe + OpenCode Go**. Pi auth providers `typesafe`
+  and `opencode-go` are read directly; `OPENCODE_API_KEY` works as an env
+  override. OpenRouter was removed. `opencode-zen` remains only as a legacy
+  alias.
+- The optional Vercel profile now uses
+  `https://ai-gateway.vercel.sh/typesafe/v1`; it is not auto-detected or shown in
+  the setup menu.
+- Added live validation for both providers and a legacy-alias test.
+
 ## [0.5.1] - 2026-12-03
 
 - Validate `verifyCommand` with the same masked-success/zero-test guard as

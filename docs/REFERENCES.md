@@ -76,8 +76,10 @@ Specific skills used:
 | Launch post | https://typesafe.ai/blog/introducing-system-one-models-and-jev | Model behavior and caveats |
 | Jev 1.14 notes | https://typesafe.ai/blog/jev-1-14 | Latest model version and limits |
 
-Our client is in `lib/jev.js`. It supports TypeSafe, OpenCode Zen, OpenRouter,
-Vercel AI Gateway, and a custom endpoint. It sends `POST /systemone` with
+Our client is in `lib/jev.js`. Supported profiles are TypeSafe (Pi `typesafe`
+credential) and OpenCode Go (Pi `opencode-go` credential; OpenCode's System One
+endpoint). `opencode-zen` is a legacy alias. The corrected Vercel endpoint is
+code-only and never auto-detected. The client sends `POST /systemone` with
 `state` and typed `choice`/`score`/`noul` questions.
 
 TypeSafe’s own guidance is to ask **atomic** questions and compose the answers in

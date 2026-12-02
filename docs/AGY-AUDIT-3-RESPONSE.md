@@ -6,6 +6,11 @@ integrations. This document is the accept/reject table and the next-release plan
 
 Full audit: [AGY-AUDIT-3.md](AGY-AUDIT-3.md). Brief: [AGY-AUDIT-BRIEF-3.md](AGY-AUDIT-BRIEF-3.md).
 
+**Provider correction already landed on `main`:** TypeSafe and OpenCode Go are
+the only supported Jev profiles, read directly from Pi auth (`typesafe`,
+`opencode-go`). OpenRouter was removed. The optional Vercel URL was corrected
+but is not auto-detected or shown in the menu.
+
 ## What the audit got right
 
 | Finding | Decision | Why |
@@ -53,7 +58,8 @@ Full audit: [AGY-AUDIT-3.md](AGY-AUDIT-3.md). Brief: [AGY-AUDIT-BRIEF-3.md](AGY-
    invalid-run failures, capped at 3 -> `BLOCKED`.
 7. **Fail closed:** disabled Jev or disabled independent review is an error for
    `wide`/`irreversible`; `contained` may skip. Fix `summary()` skipped-vs-PASS.
-8. **Fix Vercel URL** and update OpenRouter model to `typesafe/jev-1.14`.
+8. **Fix the optional Vercel URL**; remove OpenRouter entirely. The supported
+   stack is TypeSafe + OpenCode Go, both read from Pi auth.
 9. **Tests:** add direct tests for `jev-gates`, `review` disabled paths, Node 26
    zero-test, risk downgrade, reset removal, and `VERIFY/REVIEW -> FIX`.
 
@@ -79,7 +85,8 @@ Full audit: [AGY-AUDIT-3.md](AGY-AUDIT-3.md). Brief: [AGY-AUDIT-BRIEF-3.md](AGY-
    Pi host, typebox), fix `actions.ts:255` and JSDoc types, run `npm run
    typecheck` in CI.
 9. **Release/docs:** release only after tests pass (`if: success()`), README points
-   to the git tag until npm is published, Vercel endpoint corrected.
+   to the git tag until npm is published; optional Vercel endpoint corrected;
+   OpenRouter removed.
 
 **Done when:** a rejected verify/review returns to FIX, not a dead end; an agent
 cannot reset or downgrade its way past approval; Node 26 zero-test output is

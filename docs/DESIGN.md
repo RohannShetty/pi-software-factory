@@ -97,9 +97,11 @@ uses it at two gates:
 2. **Review**: does the review report a blocking defect?
 
 If Jev is unavailable, the gate records `skipped` and falls back to the
-deterministic checks. It never silently passes. The client supports TypeSafe,
-OpenCode Zen, OpenRouter, Vercel AI Gateway, and a custom base URL. Provider
-selection is by explicit profile or first configured key.
+deterministic checks. It never silently passes. The client supports the project
+stack: TypeSafe (Pi `typesafe`, `jev-latest`) and OpenCode Go (Pi `opencode-go`,
+OpenCode's System One endpoint, `jev-1.13-free`). `opencode-zen` is a legacy
+alias. A corrected Vercel endpoint remains code-only for explicit use; it is not
+auto-detected or shown in the menu.
 
 ## Why ego(lite)
 

@@ -13,10 +13,11 @@ You need two services:
   ego-browser --version
   ```
 
-- **Jev**, for the go/no-go judgments. The client auto-detects a key in this
-  order: `TYPESAFE_API_KEY`, `OPENCODE_ZEN_API_KEY`, `OPENROUTER_API_KEY`,
-  `AI_GATEWAY_API_KEY`. It also reads the TypeSafe key Pi already stores in
-  `~/.pi/agent/auth.json`.
+- **Jev**, for the go/no-go judgments. The client auto-detects the keys Pi already
+  stores in `~/.pi/agent/auth.json`: **TypeSafe** (`typesafe`) first, then
+  **OpenCode Go** (`opencode-go`). Environment overrides are
+  `TYPESAFE_API_KEY` and `OPENCODE_API_KEY`. Both are already present in Pi, so
+  the normal setup needs no extra account.
 
 If you have no key, the gates still run, but Jev records `skipped` instead of
 making a judgment.

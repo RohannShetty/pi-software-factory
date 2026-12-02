@@ -2,8 +2,9 @@
 
 Status: **v0.5.1 is audited but not release-ready.** AGY audit #3 confirmed a
 VERIFY/REVIEW deadlock, agent-callable reset and risk downgrade, Node 26
-zero-test evasion, disabled-judge bypass, and a broken Vercel Jev path. Next:
-**v0.5.2a/b**, then metrics before **v0.6.0** read-only fan-out.
+zero-test evasion, disabled-judge bypass, and a wrong optional Vercel path.
+The Jev stack is corrected on `main`: TypeSafe + OpenCode Go.
+Next: **v0.5.2a/b**, then metrics before **v0.6.0** read-only fan-out.
 
 The audits are in [AGY-AUDIT.md](AGY-AUDIT.md), [AGY-AUDIT-2.md](AGY-AUDIT-2.md),
 and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The response and next-release plan is

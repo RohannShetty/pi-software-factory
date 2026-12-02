@@ -13,6 +13,12 @@
 The claude-mem outage notice at the start of the raw output was removed; it is
 not part of the audit.
 
+> **Correction after the audit:** OpenRouter is **not** part of this project's
+> stack. The audit's “update OpenRouter” recommendation is rejected. The
+> supported Jev providers are TypeSafe (Pi `typesafe`) and OpenCode Go (Pi
+> `opencode-go`); `opencode-zen` is only a legacy alias. The Vercel URL was
+> corrected in the optional, non-auto-detected profile.
+
 ---
 
 # Architecture, Code Quality & Process Audit: `pi-software-factory` (`v0.5.1` + `v0.5.2`/`v0.6.0`/`v0.7.0` Plan)

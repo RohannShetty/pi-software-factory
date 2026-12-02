@@ -199,3 +199,23 @@ result: {"ok":true,"decision":{"verdict":"PASS","blocking":[],"notes":"smoke"}}
 
 The reviewer is a separate OS process with a scrubbed brief, not the worker
 calling `pi.setModel` in the same session.
+
+## 12. Jev stack validation (TypeSafe + OpenCode Go)
+
+Pi's auth store contains `typesafe` and `opencode-go` credentials. The client now
+reads both directly; no third-party gateway credential is involved.
+
+```text
+resolveJevConfig({})                    -> typesafe / jev-latest / hasKey=true
+resolveJevConfig({profile:"opencode-go"}) -> opencode-go / jev-1.13-free / hasKey=true
+
+askJev(typesafe)    -> ok=true, choice=yes, confidence=0.62
+askJev(opencode-go) -> ok=true, choice=yes, confidence=0.74
+```
+
+The OpenCode request used `https://opencode.ai/inference/systemone/v1/systemone`
+with the Pi `opencode-go` key; the TypeSafe request used
+`https://api.typesafe.ai/v1/systemone` with the Pi `typesafe` key. Both returned
+HTTP 200 and real typed answers. The optional Vercel profile now uses
+`https://ai-gateway.vercel.sh/typesafe/v1`; it is not auto-detected. The
+supported profiles remain TypeSafe and OpenCode Go.
