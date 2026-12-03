@@ -41,7 +41,7 @@ Use the vendored upstream skills rather than reinventing their procedures:
    - UI change: use the `factory-verify` skill, drive the app with `ego-browser`, capture a screenshot, then call `factory_state` with `action: "record_browser"`.
    - Non-UI change: call `factory_state` with `action: "record_verify"`.
 8. **Review.** Use the `factory-review` skill. Review the diff yourself in this turn; do not spawn subagents. Save `.factory/review.md` with `## Standards`, `## Spec`, `## Follow-ups` (`None` or `- [ ] ...`), and a final `Verdict: PASS` line, then call `factory_state` with `action: "record_review"`. For `wide`/`irreversible` the harness spawns a fresh independent reviewer; wait for its verdict.
-9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with explicit `Root cause:` and `Prevention:` sections, then call `factory_state` with `action: "record_retro"`. Optionally pass one durable `constraint` (max 160 chars); it is deduped and capped at 30 rules.
+9. **Retro.** Run the `retro` skill. Write `.factory/retro.md` with explicit `Root cause:` and `Prevention:` sections, then call `factory_state` with `action: "record_retro"`. Optionally propose one single-line `constraint` (max 160 chars). The human runs `/factory learn` to confirm it; the retro does not write standing rules.
 
 ## Rules
 

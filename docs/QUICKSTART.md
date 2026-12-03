@@ -1,10 +1,10 @@
 # Quickstart: one bug, start to finish
 
-This is the v0.1 loop. It fixes one bug and refuses to skip the proof.
+Fix one bug and record the evidence at each factory gate.
 
 ## 1. Install the browser and Jev
 
-You need two services:
+Set up the services required by your ticket:
 
 - **ego(lite)** with its `ego-browser` skill, for real-browser verification.
   Follow the onboarding at <https://lite.ego.app/>. Check it with:
@@ -16,15 +16,17 @@ You need two services:
 - **Jev**, for the go/no-go judgments. The client auto-detects the keys Pi already
   stores in `~/.pi/agent/auth.json`: **TypeSafe** (`typesafe`) first, then
   **OpenCode Go** (`opencode-go`). Environment overrides are
-  `TYPESAFE_API_KEY` and `OPENCODE_API_KEY`. Both are already present in Pi, so
-  the normal setup needs no extra account.
+  `TYPESAFE_API_KEY` and `OPENCODE_API_KEY`. If you already signed in to one
+  supported provider through Pi, no separate configuration is required.
 
-If you have no key, the gates still run, but Jev records `skipped` instead of
-making a judgment.
+A missing Jev key is advisory for a `contained` ticket. `wide` and `irreversible`
+tickets require a working judge and a fresh-process reviewer.
 
 ## 2. Install the package
 
-From this directory:
+Install a published Git tag, or install a checkout by path. The npm package is
+unpublished. You can also extract the tarball from a GitHub Release and install
+that folder. Use only one registration.
 
 ```bash
 pi install D:/github_softwares/pi-software-factory
@@ -52,7 +54,7 @@ It checks three things:
 | Jev | a provider key was found, with the profile and model |
 | role models | each configured role exists in this session |
 
-`/factory doctor` prints the same checks at any time. `/factory settings` edits
+`/factory doctor` prints the same checks and the active constraint count. `/factory settings` edits
 Jev, ego, timeout, and config. `/factory roles` opens a model picker for each
 role.
 
@@ -76,9 +78,12 @@ the kickoff procedure.
 | `RED_TEST` | Only test files are writable | Add a test that fails for the right reason |
 | `FIX` | Source edits unlock | Make the test pass |
 | `VERIFY` | Test evidence, plus browser evidence for UI | Run the test, drive ego-browser, record evidence |
-| `REVIEW` | `.factory/review.md` required | Use `factory-review`, write `## Standards`, `## Spec`, `Verdict: PASS` |
+| `REVIEW` | `.factory/review.md` required | Use `factory-review`, write `## Standards`, `## Spec`, `## Follow-ups`, and `Verdict: PASS` |
 | `RETRO` | `.factory/retro.md` required | Use `retro`, write `Root cause:` and `Prevention:` |
 | `DONE` | Ticket closed | Start a new one |
+
+After retro, `/factory learn` lets a human confirm a proposed rule. Retro alone
+does not change standing instructions.
 
 Check progress at any time:
 

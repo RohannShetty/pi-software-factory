@@ -22,11 +22,8 @@ Git, pinned:
 pi install git:github.com/RohannShetty/pi-software-factory@v0.5.1
 ```
 
-npm:
-
-```bash
-pi install npm:pi-software-factory-gated@0.5.1
-```
+The npm package is unpublished. Use the Git tag, a GitHub Release tarball
+(extract it, then install the folder), or a local checkout.
 
 Local checkout:
 
@@ -55,9 +52,10 @@ Then, inside a repository:
 | Command | What it does |
 |---|---|
 | `/factory fix <description>` | Starts or resumes one bug-fix loop |
-| `/factory init` | Creates `GLOSSARY.md`, an ADR, and project context |
+| `/factory init` | Creates a glossary, ADR, project context, and constraints file |
 | `/factory status` | Shows stage, spec, evidence, next action |
-| `/factory resume` | Continues the active ticket |
+| `/factory resume` | Continues the active ticket at its current stage |
+| `/factory learn [rule]` | Asks a human to accept a rule or the latest retro proposal |
 | `/factory replan` | Re-specs a BLOCKED ticket, preserving attempts |
 | `/factory approve` | Human sign-off for an `irreversible` ticket at SPEC |
 | `/factory setup` | Walkthrough: ego, Jev, role models |
@@ -81,7 +79,7 @@ Then, inside a repository:
 6. **RETRO** — `.factory/retro.md` must name the root cause and the prevention.
 
 If FIX fails three times, the ticket moves to **BLOCKED**. Edits are locked and
-`/factory replan` returns to SPEC with the attempt log preserved.
+`/factory replan` returns to SPEC with the attempt log and risk tier preserved.
 
 Jev is used as a typed judge at the evidence and review gates. If Jev is not
 configured or is unreachable, a `contained` ticket records `skipped` and falls
@@ -97,8 +95,9 @@ back to the deterministic checks. `wide` and `irreversible` tickets fail closed.
 | `wide` | Distinct full-suite `verifyCommand` + fresh-process independent review |
 | `irreversible` | Human `/factory approve` at SPEC, then the wide gates; headless fails closed |
 
-The independent reviewer runs `pi -p` in a fresh process with the ticket, diff,
-and worker review. It is not the worker switching models in the same session.
+The independent reviewer runs `pi -p` in a fresh process with read-only tools.
+It receives the spec, a bounded diff excerpt, and test evidence over stdin.
+The gate requires a valid final verdict and rejects changed evidence.
 
 ## Jev profiles
 
@@ -185,7 +184,7 @@ How the package itself updates depends on how it was installed:
 |---|---|
 | Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
 | Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
-| npm (`pi install npm:pi-software-factory-gated@0.5.1`) | `pi update --extensions`; exact pins do not move |
+| Extracted release tarball | Extract and install the new release instead of loading both copies |
 
 Vendored skills are copies, not a live dependency. They update only when you run
 `/factory update --apply` and commit the result.
@@ -204,7 +203,8 @@ skill, package, and research link.
 ## State
 
 State lives in `.factory/state.json` in the target repository. Evidence logs and
-review/retro files live under `.factory/`.
+review/retro files live under `.factory/`. Terminal transitions append one
+best-effort metrics row per plan to `.factory/metrics.jsonl`.
 
 ## Project docs
 
@@ -214,10 +214,13 @@ review/retro files live under `.factory/`.
 GLOSSARY.md
 docs/adr/0001-record-architecture-decisions.md
 docs/factory/PROJECT.md
+docs/factory/CONSTRAINTS.md
 ```
 
 It is idempotent: existing files are kept. The kickoff reads them when present,
 and the agent is told to run `/factory init` before inventing domain language.
+Retro can propose a single-line rule; only `/factory learn` with interactive
+confirmation adds it to the active constraints (max 30).
 
 ## Contributing and release
 
@@ -225,7 +228,7 @@ and the agent is told to run `/factory init` before inventing domain language.
 - [SECURITY.md](SECURITY.md)
 - [docs/RELEASING.md](docs/RELEASING.md)
 
-## Limitations in v0.5.1
+## Limitations
 
 - The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
   write source files; read the diff before approving. `.factory/state.json` is

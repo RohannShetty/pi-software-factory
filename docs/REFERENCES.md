@@ -17,7 +17,7 @@ or borrows from. Links are grouped by what they actually do here.
 The package itself is a Pi package, not a fork:
 
 - GitHub: https://github.com/RohannShetty/pi-software-factory
-- npm: https://www.npmjs.com/package/pi-software-factory-gated
+- npm: unpublished; use the Git tag or a GitHub Release tarball
 - Releases: https://github.com/RohannShetty/pi-software-factory/releases
 
 ## Pi packages and skills
@@ -30,9 +30,8 @@ The package itself is a Pi package, not a fork:
 | `pi-lens` | https://www.npmjs.com/package/pi-lens | LSP diagnostics in the Pi UI |
 | `pi-web-access` | https://www.npmjs.com/package/pi-web-access | Web search/fetch in Pi |
 
-`pi-subagents` is not a package dependency. The factory currently calls the host
-extension if it is installed. The independent gate will use a fresh Pi subprocess
-instead of relying on same-session model switching.
+`pi-subagents` is not a package dependency. The independent gate starts a
+fresh Pi subprocess with read-only tools rather than switching models in place.
 
 ## Matt Pocock skills
 
@@ -78,15 +77,15 @@ Specific skills used:
 
 Our client is in `lib/jev.js`. Supported profiles are TypeSafe (Pi `typesafe`
 credential) and OpenCode Go (Pi `opencode-go` credential; OpenCode's System One
-endpoint). `opencode-zen` is a legacy alias. The corrected Vercel endpoint is
-code-only and never auto-detected. The client sends `POST /systemone` with
-`state` and typed `choice`/`score`/`noul` questions.
+endpoint). `opencode-zen` is a legacy alias. The client sends `POST /systemone`
+with `state` and typed `choice`/`score`/`noul` questions.
 
 TypeSafe’s own guidance is to ask **atomic** questions and compose the answers in
 code, not one broad “judge everything” question. Our review/browser gates are
 still broad; decomposing them into independent questions is a future improvement.
-The docs also expose `confidence` per answer; v0.5.0 records it and offers an
-optional fail-closed floor (`gateOnLowConfidence` + `minConfidence`).
+A review `choice` records confidence only when supplied. A browser `noul`
+records evidence probability, not confidence. An optional floor is configured
+with `gateOnLowConfidence` and `minConfidence`.
 
 ## ego(lite)
 

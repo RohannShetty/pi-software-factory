@@ -6,6 +6,13 @@ import { join } from "node:path";
 const root = process.cwd();
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
+test("distribution docs do not advertise the unpublished npm install or optional gateways", () => {
+  for (const path of ["README.md", "docs/QUICKSTART.md", "docs/REFERENCES.md", "docs/RELEASING.md"]) {
+    const body = readFileSync(join(root, path), "utf8");
+    assert.doesNotMatch(body, /pi\s+install\s+npm:pi-software-factory-gated|npmjs\.com\/package\/pi-software-factory-gated|ai-gateway\.vercel\.sh/i, path);
+  }
+});
+
 test("manifest paths exist", () => {
   for (const path of manifest.pi.extensions || []) {
     assert.ok(existsSync(join(root, path)), `extension exists: ${path}`);

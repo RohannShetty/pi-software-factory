@@ -216,6 +216,47 @@ askJev(opencode-go) -> ok=true, choice=yes, confidence=0.74
 The OpenCode request used `https://opencode.ai/inference/systemone/v1/systemone`
 with the Pi `opencode-go` key; the TypeSafe request used
 `https://api.typesafe.ai/v1/systemone` with the Pi `typesafe` key. Both returned
-HTTP 200 and real typed answers. The optional Vercel profile now uses
-`https://ai-gateway.vercel.sh/typesafe/v1`; it is not auto-detected. The
-supported profiles remain TypeSafe and OpenCode Go.
+HTTP 200 and real typed answers. The supported profiles remain TypeSafe and
+OpenCode Go.
+
+## 13. v0.5.2 provider recheck
+
+Used Node 26.14.0 and passed an empty environment object to `resolveJevConfig`
+with each explicit supported profile, so the credentials came from Pi auth.
+The probe reports only the model, presence of a key, HTTP status and typed
+answers. It does not print headers or raw responses.
+
+```bash
+node --input-type=module <<'JS'
+import { askJev, choiceQuestion, noulQuestion, resolveJevConfig } from './lib/jev.js';
+for (const profile of ['typesafe', 'opencode-go']) {
+  const config = resolveJevConfig({}, { profile });
+  let httpStatus = null;
+  const result = await askJev({
+    config,
+    state: { items: 2, price: 3, total: 6 },
+    questions: {
+      consistent: choiceQuestion('Does total equal items times price?', ['yes', 'no']),
+      evidence: noulQuestion('Does total equal 6?'),
+    },
+    fetchImpl: async (...args) => {
+      const response = await fetch(...args);
+      httpStatus = response.status;
+      return response;
+    },
+  });
+  const { consistent, evidence } = result.answers ?? {};
+  console.log(JSON.stringify({ profile, model: config.model, hasKey: Boolean(config.apiKey),
+    ok: result.ok, httpStatus, choice: consistent?.choice ?? null,
+    confidence: consistent?.confidence ?? null, noul: evidence?.noul ?? null }));
+  if (!result.ok || consistent?.choice !== 'yes' || !(evidence?.noul > 0.5)) process.exitCode = 1;
+}
+JS
+```
+
+Observed results (the live harness ran the two independent calls concurrently):
+
+```text
+{"profile":"typesafe","model":"jev-latest","hasKey":true,"ok":true,"httpStatus":200,"choice":"yes","confidence":1,"noul":1}
+{"profile":"opencode-go","model":"jev-1.13-free","hasKey":true,"ok":true,"httpStatus":200,"choice":"yes","confidence":1,"noul":0.99}
+```
