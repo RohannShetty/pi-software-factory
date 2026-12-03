@@ -4,6 +4,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfigFor } from "../../lib/config.js";
 import { egoAvailable } from "../../lib/ego.js";
 import { initProject } from "../../lib/init.js";
+import { addConstraint, normalizeConstraint } from "../../lib/constraints.js";
 import { buildInitPrompt, buildKickoffPrompt, buildVerifyKickoff } from "../../lib/prompt.js";
 import {
   advance,
@@ -42,7 +43,7 @@ async function startTicket(args: string, ctx: ExtensionContext): Promise<{ ok: t
       state = writeState(cwd, state);
       ctx.ui.notify(`Resuming ${state.ticket.id} at TRIAGE.`, "info");
       ctx.ui.setWidget("factory", summary(state).split("\n"));
-      return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd)) };
+      return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd), cwd) };
     }
     ctx.ui.notify(
       state.stage === "BLOCKED"
@@ -67,7 +68,7 @@ async function startTicket(args: string, ctx: ExtensionContext): Promise<{ ok: t
   ctx.ui.setStatus("factory", `factory: ${state.stage}`);
   ctx.ui.notify(`Started ${state.ticket.id}: ${state.ticket.title}`, "info");
   ctx.ui.setWidget("factory", summary(state).split("\n"));
-  return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd)) };
+  return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd), cwd) };
 }
 
 export function createFollowUpTickets(cwd: string, items: string[]) {
@@ -115,7 +116,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     }
     ctx.ui.notify(`Resuming ${loaded.state.ticket.id} at ${loaded.state.stage}.`, "info");
     syncUi(ctx, loaded.state);
-    return { action: "transform" as const, text: buildKickoffPrompt(loaded.state, loadConfigFor(ctx.cwd)) };
+    return { action: "transform" as const, text: buildKickoffPrompt(loaded.state, loadConfigFor(ctx.cwd), ctx.cwd) };
   }
 
   if (sub === "replan") {
@@ -152,7 +153,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     advance(state, "SPEC", `Replanned after block (plan v${state.spec.planVersion})`);
     const saved = writeState(ctx.cwd, state);
     syncUi(ctx, saved);
-    return { action: "transform" as const, text: buildKickoffPrompt(saved, loadConfigFor(ctx.cwd)) };
+    return { action: "transform" as const, text: buildKickoffPrompt(saved, loadConfigFor(ctx.cwd), ctx.cwd) };
   }
 
   if (sub === "approve") {
@@ -187,7 +188,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     advance(state, "RED_TEST", "Human approved irreversible ticket");
     const saved = writeState(ctx.cwd, state);
     syncUi(ctx, saved);
-    return { action: "transform" as const, text: buildKickoffPrompt(saved, loadConfigFor(ctx.cwd)) };
+    return { action: "transform" as const, text: buildKickoffPrompt(saved, loadConfigFor(ctx.cwd), ctx.cwd) };
   }
 
   if (sub === "status") {
@@ -222,6 +223,25 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     ctx.ui.setStatus("factory", undefined);
     ctx.ui.setWidget("factory", []);
     ctx.ui.notify("Factory reset.", "info");
+    return { action: "handled" as const };
+  }
+
+  if (sub === "learn") {
+    if (!ctx.hasUI) {
+      ctx.ui.notify("Learning requires interactive human confirmation.", "warning");
+      return { action: "handled" as const };
+    }
+    const loaded = safeReadState(ctx.cwd);
+    const supplied = args.replace(/^\s*learn[ \t]*/, "");
+    try {
+      const proposed = !loaded.state?.tampered ? loaded.state?.evidence?.retro?.proposedConstraint : null;
+      const rule = normalizeConstraint(supplied || proposed);
+      if (!rule) throw new Error("No constraint was supplied or proposed.");
+      const ok = await ctx.ui.confirm("Accept a standing constraint?", rule);
+      if (ok) ctx.ui.notify(addConstraint(ctx.cwd, rule), "info");
+    } catch (error) {
+      ctx.ui.notify(error instanceof Error ? error.message : "Could not record constraint.", "warning");
+    }
     return { action: "handled" as const };
   }
 
@@ -301,6 +321,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     "/factory init — create GLOSSARY.md, an ADR, and project context",
     "/factory status — show stage, evidence, next action",
     "/factory resume — continue the active ticket",
+    "/factory learn [rule] — confirm a standing rule or the retro proposal",
     "/factory replan — re-spec a BLOCKED ticket while keeping attempts",
     "/factory approve — human sign-off for an irreversible ticket",
     "/factory verify — run test and browser verification",

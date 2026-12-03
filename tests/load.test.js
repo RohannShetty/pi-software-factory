@@ -249,9 +249,11 @@ test("runs the full loop on the sandbox bug without an LLM", async () => {
       constraint: "Keep quantity checks at both the leaf and aggregate levels.",
     });
     assert.match(retro.content[0].text, /Ticket complete/);
-    assert.equal(readState(cwd).stage, "DONE");
-    const constraints = readFileSync(join(cwd, "docs", "factory", "CONSTRAINTS.md"), "utf8");
-    assert.match(constraints, /Keep quantity checks at both the leaf and aggregate levels\./);
+    const done = readState(cwd);
+    assert.equal(done.stage, "DONE");
+    assert.equal(done.evidence.retro.proposedConstraint, "Keep quantity checks at both the leaf and aggregate levels.");
+    const metrics = JSON.parse(readFileSync(join(cwd, ".factory", "metrics.jsonl"), "utf8"));
+    assert.equal(metrics.stage, "DONE");
   } finally {
     delete process.env.FACTORY_JEV_DISABLED;
     rmSync(cwd, { recursive: true, force: true });

@@ -16,6 +16,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
         "init",
         "status",
         "resume",
+        "learn",
         "replan",
         "approve",
         "reset",
@@ -150,7 +151,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
     return {
       message: {
         customType: "factory-state",
-        content: buildContextMessage(loaded.state),
+        content: buildContextMessage(loaded.state, ctx.cwd),
         display: false,
       },
     };

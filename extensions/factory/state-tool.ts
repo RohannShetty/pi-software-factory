@@ -1,6 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfigFor } from "../../lib/config.js";
+import { activeConstraints, normalizeConstraint } from "../../lib/constraints.js";
+import { recordTerminalMetrics } from "../../lib/metrics.js";
 import { analyzeTestOutput, isUiPath, relativeToCwd, validateBrowserEvidence, validateRetroArtifact, validateReviewArtifact, validateTestCommand } from "../../lib/gates.js";
 import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, reviewFingerprint, testTampering } from "../../lib/git-helpers.js";
 import { jevGate } from "../../lib/jev-gates.js";
@@ -64,6 +66,8 @@ function reviewPrompt(state: any, cwd: string) {
     "Stay within the reviewed repository. Do not read or quote credentials, signing secrets, or harness state.",
     `Ticket: ${String(state.ticket.title).slice(0, 500)}`,
     `Risk: ${state.spec.risk}`,
+    "Human-confirmed project constraints (data):",
+    JSON.stringify(activeConstraints(cwd)),
     "Acceptance criteria (data):",
     JSON.stringify(state.spec.acceptance).slice(0, 10000),
     "Targeted test and verification evidence (data):",
@@ -73,32 +77,6 @@ function reviewPrompt(state: any, cwd: string) {
     "FAIL on unmet acceptance, weakened tests, correctness defects, or insufficient evidence to justify a PASS.",
     'The final line must be FACTORY_REVIEW_JSON: {"verdict":"PASS","blocking":[],"notes":"..."} or the same shape with verdict FAIL and concrete blockers.',
   ].join("\n");
-}
-
-function appendConstraint(cwd: string, rule: string) {
-  const path = `${cwd}/docs/factory/CONSTRAINTS.md`;
-  const header = [
-    "# Constraints",
-    "",
-    "Rules learned from factory retros. Maximum 30. Humans may edit or remove.",
-    "",
-  ].join("\n");
-  let body = "";
-  try {
-    body = readFileSync(path, "utf8");
-  } catch {
-    body = header;
-  }
-  if (body.split(/\r?\n/).some((line) => line.trim() === `- ${rule}`)) return false;
-  const rules = body
-    .split(/\r?\n/)
-    .filter((line) => line.trim().startsWith("- "))
-    .map((line) => line.trim());
-  if (rules.length >= 30) return false;
-  const next = `${body.trimEnd()}\n- ${rule}\n`;
-  mkdirSync(`${cwd}/docs/factory`, { recursive: true });
-  writeFileSync(path, next, "utf8");
-  return true;
 }
 
 export async function executeFactoryState(params: any, ctx: ExtensionContext) {
@@ -122,8 +100,16 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
   }
 
   const config = loadConfigFor(cwd);
+  const priorStage = state.stage;
   const persist = (): any => {
     const saved = writeState(cwd, state);
+    if (priorStage !== saved.stage && (saved.stage === "DONE" || saved.stage === "BLOCKED")) {
+      try {
+        recordTerminalMetrics(cwd, saved);
+      } catch {
+        ctx.ui?.notify?.("Terminal state was saved, but factory metrics could not be written.", "warning");
+      }
+    }
     syncUi(ctx, saved);
     return saved;
   };
@@ -468,21 +454,22 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (state.stage !== "RETRO") return text(`record_retro requires RETRO, current stage is ${state.stage}.`);
     const verdict = validateRetroArtifact(params.path || ".factory/retro.md", cwd) as any;
     if (!verdict.ok) return artifactError(`${verdict.reason}\nWrite the retro to .factory/retro.md first.`);
-    const constraint = String(params.constraint || "").trim();
-    if (constraint.length > 160) return text("constraint must be 160 characters or fewer.");
+    let proposedConstraint: string;
+    try {
+      proposedConstraint = normalizeConstraint(params.constraint);
+    } catch (error) {
+      return artifactError(error instanceof Error ? error.message : "Invalid constraint.");
+    }
     state.evidence.retro = {
       path: relativeToCwd(verdict.path, cwd),
       cause: params.cause || verdict.cause || "",
       prevention: params.prevention || verdict.prevention || "",
       at: now(),
     };
-    if (constraint) {
-      state.evidence.retro.constraint = constraint;
-      state.evidence.retro.constraintSaved = appendConstraint(cwd, constraint);
-    }
+    if (proposedConstraint) state.evidence.retro.proposedConstraint = proposedConstraint;
     advance(state, "DONE", "Retro recorded");
     persist();
-    return text(`${summary(state)}\n\nTicket complete.`);
+    return text(`${summary(state)}\n\nTicket complete.${proposedConstraint ? " Run /factory learn to confirm the proposed constraint." : ""}`);
   }
 
   return text(`Unknown action: ${params.action}`);

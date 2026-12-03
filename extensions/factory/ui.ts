@@ -3,6 +3,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { configPaths, loadConfigFor, resetProjectConfig, roleEntries, saveProjectConfig } from "../../lib/config.js";
 import { egoAvailable } from "../../lib/ego.js";
 import { docsStatus, initProject } from "../../lib/init.js";
+import { activeConstraints, CONSTRAINT_LIMIT } from "../../lib/constraints.js";
 import { resolveJevConfig } from "../../lib/jev.js";
 import { packageInfo, vendoredInfo } from "../../lib/package.js";
 import { safeReadState, summary } from "../../lib/state.js";
@@ -50,6 +51,7 @@ export function doctorLines(ctx: ExtensionContext) {
     `jev: ${jev.missing ? `MISSING (profile ${jev.profile})` : `${jev.profile} / ${jev.model}`}`,
     `models: ${models.length} available; ${missing.length} role(s) unavailable`,
     `docs: glossary ${docs.glossary ? "present" : "missing"}, ADR ${docs.adr ? "present" : "missing"}, project context ${docs.project ? "present" : "missing"}`,
+    `constraints: ${activeConstraints(ctx.cwd).length}/${CONSTRAINT_LIMIT}`,
     `vendor: ${vendor ? `${vendor.commit.slice(0, 12)} (${vendor.commitDate?.slice(0, 10) || "unknown"})` : "MISSING"}`,
     ...(missing.length
       ? ["", "Role models not found in this session:", ...missing.map((entry) => `- ${entry.role}: ${entry.model}`)]

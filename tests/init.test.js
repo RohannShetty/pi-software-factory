@@ -18,6 +18,7 @@ test("creates glossary, ADR, and project context", () => {
     assert.deepEqual(result.created.sort(), [
       "GLOSSARY.md",
       "docs/adr/0001-record-architecture-decisions.md",
+      "docs/factory/CONSTRAINTS.md",
       "docs/factory/PROJECT.md",
     ]);
     assert.match(readFileSync(join(cwd, "docs", "factory", "PROJECT.md"), "utf8"), /node --test/);
@@ -66,7 +67,7 @@ test("is idempotent and never overwrites user edits", () => {
     writeFileSync(glossary, "# Glossary\n\n**Cart** — user's buy intent.\n");
     const second = initProject(cwd);
     assert.equal(second.created.length, 0);
-    assert.equal(second.existing.length, 3);
+    assert.equal(second.existing.length, 4);
     assert.match(readFileSync(glossary, "utf8"), /buy intent/);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
