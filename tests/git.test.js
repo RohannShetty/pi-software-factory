@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedFiles, currentHead, diffExcerpt, dirtyFiles, reviewFingerprint, testTampering } from "../lib/git-helpers.js";
+import { changedFiles, currentHead, diffExcerpt, dirtyFiles, fileFingerprints, reviewFingerprint, testTampering } from "../lib/git-helpers.js";
 
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -29,6 +29,16 @@ function repo() {
 test("the library does not shadow the Windows git command", () => {
   // cmd.exe searches the current directory and PATHEXT before Git on PATH.
   assert.equal(existsSync(new URL("../lib/git.js", import.meta.url)), false);
+});
+
+test("review diff includes staged content before a Git repo has its first commit", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "factory-unborn-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  git(cwd, ["init", "-q"]);
+  writeFileSync(join(cwd, "new.js"), "export const stagedBeforeHead = true;\n");
+  git(cwd, ["add", "new.js"]);
+  assert.equal(currentHead(cwd), null);
+  assert.match(diffExcerpt(cwd, null, 1024, true), /stagedBeforeHead/);
 });
 
 test("untracked content enters the review brief and changes its fingerprint", (t) => {
@@ -76,8 +86,11 @@ test("baseline dirty files are subtracted", () => {
     const base = currentHead(cwd);
     writeFileSync(join(cwd, "scratch.txt"), "pre-existing\n");
     const baseline = dirtyFiles(cwd);
+    const fingerprints = fileFingerprints(cwd, baseline);
     writeFileSync(join(cwd, "src", "cart.js"), "export const total = 2;\n");
-    assert.deepEqual(changedFiles(cwd, base, baseline), ["src/cart.js"]);
+    assert.deepEqual(changedFiles(cwd, base, [], true, fingerprints), ["src/cart.js"]);
+    writeFileSync(join(cwd, "scratch.txt"), "changed after the spec\n");
+    assert.deepEqual(changedFiles(cwd, base, [], true, fingerprints).sort(), ["scratch.txt", "src/cart.js"]);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

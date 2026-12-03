@@ -1,11 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   askJev,
   buildJevRequest,
   choiceQuestion,
   resolveJevConfig,
 } from "../lib/jev.js";
+
+test("resolves Jev auth only from the selected Pi agent directory", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "jev-auth-isolated-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { PI_CODING_AGENT_DIR: dir };
+  assert.ok(resolveJevConfig(env, { profile: "typesafe" }).missing, "empty agent dir must not fall back to home");
+  const fake = "synthetic-only";
+  writeFileSync(join(dir, "auth.json"), JSON.stringify({ typesafe: { key: fake } }));
+  assert.ok(resolveJevConfig(env, { profile: "typesafe" }).apiKey === fake, "must use the isolated fixture");
+});
 
 test("normalizes bool questions to noul", () => {
   const body = buildJevRequest({

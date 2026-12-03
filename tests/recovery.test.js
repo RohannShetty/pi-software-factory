@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJiti } from 'jiti';
+import { currentHead } from '../lib/git-helpers.js';
 import { createState, writeState, readState } from '../lib/state.js';
 
 const jiti = createJiti(import.meta.url);
@@ -26,7 +28,7 @@ function failingProject(t) {
   return cwd;
 }
 
-function failReview(cwd, followUps = '## Follow-ups\nNone') {
+function failReview(cwd, followUps = '## Follow-ups\nNone', verdict = 'FAIL') {
   mkdirSync(join(cwd, '.factory'), { recursive: true });
   writeFileSync(
     join(cwd, '.factory', 'review.md'),
@@ -39,10 +41,64 @@ function failReview(cwd, followUps = '## Follow-ups\nNone') {
       '',
       followUps,
       '',
-      'Verdict: FAIL',
+      `Verdict: ${verdict}`,
     ].join('\n'),
   );
 }
+
+function verifiedFixture(t) {
+  const cwd = project(t);
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+  git('init', '-q');
+  git('config', 'user.name', 'Factory Fixture');
+  git('config', 'user.email', 'factory-fixture@example.invalid');
+  writeFileSync(join(cwd, 'source.js'), 'exports.value = 1;');
+  git('add', 'source.js');
+  git('commit', '-qm', 'initial fixture');
+  const state = createState('check evidence drift');
+  state.stage = 'VERIFY';
+  state.spec.baseSha = currentHead(cwd);
+  state.evidence.greenTest = { status: 'passed' };
+  writeState(cwd, state);
+  writeFileSync(join(cwd, 'source.js'), 'exports.value = 2;');
+  return cwd;
+}
+
+test('a changed source file after verification cannot reach review or DONE', async t => {
+  const previous = process.env.FACTORY_JEV_DISABLED;
+  process.env.FACTORY_JEV_DISABLED = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.FACTORY_JEV_DISABLED;
+    else process.env.FACTORY_JEV_DISABLED = previous;
+  });
+  for (const action of ['record_review', 'record_retro']) {
+    const cwd = verifiedFixture(t);
+    await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+    failReview(cwd, '## Follow-ups\nNone', 'PASS');
+    if (action === 'record_retro') {
+      await executeFactoryState({ action: 'record_review' }, contextFor(cwd));
+      assert.equal(readState(cwd).stage, 'RETRO');
+      writeFileSync(join(cwd, '.factory', 'retro.md'), '# Retro\n\nRoot cause: The test fixture changed after evidence was captured. A later edit invalidates the result.\n\nPrevention: Compare source fingerprints at every gate before closing a ticket.');
+    }
+    writeFileSync(join(cwd, 'source.js'), 'exports.value = 3;');
+    const answer = await executeFactoryState({ action }, contextFor(cwd));
+    assert.equal(readState(cwd).stage, 'FIX', action);
+    assert.match(answer.content[0].text, /changed since verification/i);
+  }
+});
+
+test('an explicitly declared UI change cannot bypass browser evidence', async t => {
+  const cwd = project(t);
+  const state = createState('explicit UI');
+  state.stage = 'VERIFY';
+  state.spec.ui = true;
+  state.evidence.greenTest = { status: 'passed' };
+  writeState(cwd, state);
+  writeFileSync(join(cwd, '.factory', 'config.json'), JSON.stringify({ ego: { requireForUiChanges: false } }));
+  const result = await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+  assert.equal(readState(cwd).stage, 'VERIFY');
+  assert.match(result.content[0].text, /record_browser/);
+});
 
 test('a failing verification recovers to FIX then blocks without a synthetic FIX', async t => {
   const cwd = failingProject(t);
@@ -96,6 +152,36 @@ test('false-red and zero-test runs share a per-plan invalid-run budget without u
   assert.equal(readState(cwd).stage, 'FIX');
   assert.equal(readState(cwd).evidence.invalidRuns.length, 3);
   assert.equal(readState(cwd).evidence.invalidRuns.at(-1).plan, 2);
+});
+
+test('verification rejects missing Git evidence for a recorded baseline', async t => {
+  const cwd = project(t);
+  writeFileSync(join(cwd, 'pass.test.js'), 'require("node:test")("runs", () => {});');
+  const state = createState('missing Git evidence');
+  state.stage = 'VERIFY';
+  state.spec.baseSha = 'missing-baseline';
+  state.spec.verifyCommand = 'node --test pass.test.js';
+  state.evidence.greenTest = { status: 'passed' };
+  writeState(cwd, state);
+  const result = await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+  assert.equal(readState(cwd).stage, 'FIX');
+  assert.match(result.content[0].text, /Git evidence/);
+});
+
+test('invalid recovery configuration cannot disable the budget', async t => {
+  const cwd = failingProject(t);
+  mkdirSync(join(cwd, '.factory'));
+  writeFileSync(join(cwd, '.factory', 'config.json'), JSON.stringify({ limits: { maxRecoveries: 'invalid' } }));
+  let state = createState('invalid recovery configuration');
+  state.spec.verifyCommand = 'node --test failed.test.js';
+  for (let n = 0; n < 4; n++) {
+    state.stage = 'VERIFY';
+    state.evidence.greenTest = { status: 'passed' };
+    writeState(cwd, state);
+    await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+    state = readState(cwd);
+  }
+  assert.equal(state.stage, 'BLOCKED');
 });
 
 test('maxRecoveries comes from project config', async t => {

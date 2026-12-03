@@ -25,19 +25,27 @@ independent audit and close or explicitly accept its critical and high findings.
 
 ## Tag and publish the GitHub release
 
-After the pre-tag gate passes, update `package.json`, `package-lock.json`,
-`CHANGELOG.md`, and the install docs together. Tag only the verified commit and
-push only the new tag, not every local tag:
+After the local and audit gates pass, update `package.json`, `package-lock.json`,
+`CHANGELOG.md`, and the install docs together. Push `main` without a tag first.
+Wait for all hosted CI lanes for that exact commit to succeed:
+
+```bash
+git push origin main
+gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)"
+gh run watch <ci-run-id> --exit-status
+```
+
+Tag only that verified commit and push only the new tag:
 
 ```bash
 tag="v$(node -p 'require("./package.json").version')"
 git tag "$tag"
-git push origin main "refs/tags/$tag"
+git push origin "refs/tags/$tag"
 ```
 
-The tag workflow runs `npm ci`, tests, typecheck, and pack before creating a
-GitHub Release. Re-running it updates the existing tarball. Verify both the
-hosted CI result and the release asset, then test installing the public tag.
+The tag workflow must pass the shared Node matrix before publishing a release.
+Re-running it updates the existing tarball. Verify the workflow and release
+asset, then test installing the public tag.
 
 The npm package is unpublished. Do not publish to npm.
 

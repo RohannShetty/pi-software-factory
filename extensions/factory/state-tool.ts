@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfigFor } from "../../lib/config.js";
 import { activeConstraints, normalizeConstraint } from "../../lib/constraints.js";
 import { recordTerminalMetrics } from "../../lib/metrics.js";
 import { analyzeTestOutput, isUiPath, relativeToCwd, validateBrowserEvidence, validateRetroArtifact, validateReviewArtifact, validateTestCommand } from "../../lib/gates.js";
-import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, reviewFingerprint, testTampering } from "../../lib/git-helpers.js";
+import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, fileFingerprints, reviewFingerprint, testTampering } from "../../lib/git-helpers.js";
 import { jevGate } from "../../lib/jev-gates.js";
 import { independentReview, reviewerModel } from "../../lib/review.js";
 import { advance, createState, currentApproval, needsBrowser, now, readState, recordArtifactError, recoverToFix, summary, writeState } from "../../lib/state.js";
@@ -13,7 +14,25 @@ import { createFollowUpTickets } from "./actions.js";
 import { availableModelIds, syncUi } from "./ui.js";
 
 const RISK_RANK: Record<string, number> = { contained: 0, wide: 1, irreversible: 2 };
-const APPROVAL_ACTIONS = new Set(["run_test", "record_verify", "record_browser", "record_review"]);
+const APPROVAL_ACTIONS = new Set(["run_test", "record_verify", "record_browser", "record_review", "record_retro"]);
+
+function positiveLimit(value: number | undefined, fallback: number) {
+  return Number.isSafeInteger(value) && value! > 0 ? value! : fallback;
+}
+
+function needsGitEvidence(state: any, cwd: string) {
+  return Boolean(state.spec.baseSha) || state.spec.risk !== "contained" || existsSync(join(cwd, ".git"));
+}
+
+function verifiedDiffProblem(state: any, cwd: string, fingerprint: string | null) {
+  if (!needsGitEvidence(state, cwd)) return null;
+  if (!fingerprint) return "No Git fingerprint was recorded. Verify the current work again.";
+  try {
+    return fingerprint === reviewFingerprint(cwd, state.spec.baseSha) ? null : "Repository changed since verification.";
+  } catch {
+    return "Could not recheck Git evidence for verification.";
+  }
+}
 
 function staleApprovalNotice(state: any) {
   return `Irreversible ticket has no human approval for plan v${Number(state.spec.planVersion || 1)} and this exact spec. Run /factory approve.`;
@@ -21,8 +40,14 @@ function staleApprovalNotice(state: any) {
 
 /** Changed files plus the test-tampering verdict for the current diff. */
 function inspectDiff(state: any, cwd: string) {
-  const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
-  return { changed, tampering: testTampering(cwd, state.spec.baseSha, changed) };
+  const required = needsGitEvidence(state, cwd);
+  try {
+    const changed = changedFiles(cwd, state.spec.baseSha, [], required, state.spec.baselineFingerprints ?? {});
+    const fingerprint = required ? reviewFingerprint(cwd, state.spec.baseSha) : null;
+    return { ok: true as const, changed, fingerprint, tampering: testTampering(cwd, state.spec.baseSha, changed, required) };
+  } catch {
+    return { ok: false as const, reason: "Could not collect Git evidence for verification." };
+  }
 }
 
 /** The single terminal-evidence check shared by record_verify and record_browser. */
@@ -84,6 +109,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
   let state = readState(cwd);
 
   if (params.action === "status") return text(summary(state));
+  if (state?.tampered) return text("Factory state failed its integrity check. Run /factory reset, then start again.");
 
   if (params.action === "start") {
     if (state && state.stage !== "DONE") {
@@ -91,14 +117,11 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     }
     if (!params.title) return text("start requires title.");
     state = writeState(cwd, createState(params.title, params.description || ""));
+    syncUi(ctx, state);
     return text(summary(state));
   }
 
   if (!state) return text("No active ticket. Run /factory fix <description> first.");
-  if (state.tampered) {
-    return text("Factory state failed its integrity check. Run /factory reset, then start again.");
-  }
-
   const config = loadConfigFor(cwd);
   const priorStage = state.stage;
   const persist = (): any => {
@@ -147,7 +170,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (risk !== "contained" && !params.verifyCommand) {
       return text(`${risk} tickets require verifyCommand for the full suite, distinct from the targeted testCommand.`);
     }
-    if (risk !== "contained" && params.verifyCommand && params.verifyCommand === params.testCommand) {
+    if (risk !== "contained" && verifyVerdict.command === commandVerdict.command) {
       return text(`${risk} tickets require verifyCommand to be the full suite, not the same targeted command.`);
     }
 
@@ -156,8 +179,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     }
     state.evidence.humanApprovals = [];
     state.spec.acceptance = acceptance;
-    state.spec.testCommand = params.testCommand;
-    state.spec.verifyCommand = chosenVerify;
+    state.spec.testCommand = commandVerdict.command;
+    state.spec.verifyCommand = verifyVerdict.command;
     state.spec.risk = risk;
     if (params.timeoutMs !== undefined) {
       const timeout = Number(params.timeoutMs);
@@ -167,9 +190,10 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       state.spec.timeoutMs = timeout;
     }
     state.spec.ui = Boolean(params.ui);
-    if (!state.spec.baseSha) {
-      state.spec.baseSha = currentHead(cwd);
+    if (!state.spec.baselineFingerprints) {
+      state.spec.baseSha ||= currentHead(cwd);
       state.spec.baselineDirty = dirtyFiles(cwd);
+      state.spec.baselineFingerprints = fileFingerprints(cwd, state.spec.baselineDirty);
     }
     if (state.stage === "TRIAGE") advance(state, "SPEC", "Acceptance criteria recorded");
 
@@ -219,7 +243,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       state.evidence.lastEnvFailure = evidence;
       const planVersion = Number(state.spec.planVersion || 1);
       const currentEnvFailures = envFailures.filter((item: any) => item.planVersion === planVersion);
-      const maxEnvFailures = Number(config.limits?.maxEnvFailures || 3);
+      const maxEnvFailures = positiveLimit(config.limits?.maxEnvFailures, 3);
       if (currentEnvFailures.length >= maxEnvFailures) {
         advance(state, "BLOCKED", `Max environment failures reached (${maxEnvFailures})`);
         persist();
@@ -253,8 +277,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       const reason = analysis.zeroTests ? "The test command ran zero tests." : "The test passed, so it is not a red test.";
       attempts.push({ ...evidence, plan, stage: state.stage, reason });
       const used = attempts.filter((item: { plan: number }) => item.plan === plan).length;
-      const configuredLimit = Number(config.limits?.maxInvalidRuns);
-      const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 3;
+      const limit = positiveLimit(config.limits?.maxInvalidRuns, 3);
       if (used >= limit) advance(state, "BLOCKED", `Invalid-run budget exhausted (${used}/${limit}): ${reason}`);
       persist();
       return text([
@@ -279,7 +302,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       const attempt = { ...evidence, planVersion, summary: tail(result.stdout + result.stderr, 800) };
       attempts.push(attempt);
       state.evidence.fixAttempts = [...allAttempts, attempt];
-      const maxAttempts = Number(config.limits?.maxFixAttempts || 3);
+      const maxAttempts = positiveLimit(config.limits?.maxFixAttempts, 3);
       if (attempts.length >= maxAttempts) {
         advance(state, "BLOCKED", `Max fix attempts reached (${maxAttempts})`);
         persist();
@@ -313,7 +336,9 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (!state.evidence.greenTest || state.evidence.greenTest.status !== "passed") {
       return reject("No passing test evidence. Run run_test in FIX first.");
     }
-    const { changed, tampering } = inspectDiff(state, cwd);
+    const diff = inspectDiff(state, cwd);
+    if (!diff.ok) return reject(diff.reason);
+    const { changed, tampering } = diff;
     if (tampering.length > 0) {
       state.evidence.testTampering = tampering;
       return reject("Rejected: the diff weakens or deletes tests.\n" + tampering.join("\n"));
@@ -333,7 +358,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
         ].join("\n"),
       );
     }
-    if (needsBrowser(state) && config.ego?.requireForUiChanges) {
+    if (needsBrowser(state)) {
       return text("This is a UI change. Use record_browser with a screenshot instead.");
     }
 
@@ -343,6 +368,9 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       return reject(verify.reason);
     }
     state.evidence.commandVerify = verify.evidence;
+    const stale = verifiedDiffProblem(state, cwd, diff.fingerprint);
+    if (stale) return reject(stale);
+    state.evidence.verifyFingerprint = diff.fingerprint;
     advance(state, "REVIEW", "Verification recorded");
     persist();
     return text(`${summary(state)}\n\nVerification recorded. Get an independent review and save it to .factory/review.md.`);
@@ -356,7 +384,9 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     const verdict = validateBrowserEvidence({ url: params.url, screenshot: params.screenshot }, cwd);
     if (!verdict.ok) return artifactError(verdict.reason);
 
-    const { changed, tampering } = inspectDiff(state, cwd);
+    const diff = inspectDiff(state, cwd);
+    if (!diff.ok) return reject(diff.reason);
+    const { changed, tampering } = diff;
     if (tampering.length > 0) {
       state.evidence.testTampering = tampering;
       return reject("Rejected: the diff weakens or deletes tests.\n" + tampering.join("\n"));
@@ -380,6 +410,9 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       at: now(),
     };
     if (!gate.ok) return reject(gate.reason);
+    const stale = verifiedDiffProblem(state, cwd, diff.fingerprint);
+    if (stale) return reject(stale);
+    state.evidence.verifyFingerprint = diff.fingerprint;
     advance(state, "REVIEW", "Browser evidence recorded");
     persist();
     return text(`${summary(state)}\n\nBrowser evidence recorded. Get an independent review.`);
@@ -393,6 +426,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       return artifactError(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
     }
 
+    const stale = verifiedDiffProblem(state, cwd, state.evidence.verifyFingerprint);
+    if (stale) return reject(stale);
     const reviewText = readFileSync(verdict.path, "utf8").slice(0, 8000);
     if (state.spec.risk !== "contained") {
       const sessionModel = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null;
@@ -444,6 +479,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       at: now(),
     };
     if (!gate.ok) return reject(gate.reason);
+    const drift = verifiedDiffProblem(state, cwd, state.evidence.verifyFingerprint);
+    if (drift) return reject(drift);
     (state.evidence.review as any).followUps = createFollowUpTickets(cwd, (verdict as any).followUps || []);
     advance(state, "RETRO", "Review recorded");
     persist();
@@ -460,6 +497,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     } catch (error) {
       return artifactError(error instanceof Error ? error.message : "Invalid constraint.");
     }
+    const stale = verifiedDiffProblem(state, cwd, state.evidence.verifyFingerprint);
+    if (stale) return reject(stale);
     state.evidence.retro = {
       path: relativeToCwd(verdict.path, cwd),
       cause: params.cause || verdict.cause || "",

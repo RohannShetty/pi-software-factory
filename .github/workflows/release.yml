@@ -6,27 +6,39 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
   release:
+    needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check tag matches the package
+        run: |
+          expected="v$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            printf 'Expected package tag %s\n' "$expected" >&2
+            exit 1
+          fi
       - run: npm ci
-      - run: npm test
-      - run: npm run typecheck
       - run: npm pack
       - name: Create or update GitHub release
         if: success()
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" pi-software-factory-*.tgz --clobber
+            gh release upload "$GITHUB_REF_NAME" \
+              pi-software-factory-*.tgz --clobber
           else
-            gh release create "$GITHUB_REF_NAME" pi-software-factory-*.tgz --generate-notes
+            gh release create "$GITHUB_REF_NAME" \
+              pi-software-factory-*.tgz --generate-notes
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

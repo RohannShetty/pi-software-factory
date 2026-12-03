@@ -13,6 +13,15 @@ test("distribution docs do not advertise the unpublished npm install or optional
   }
 });
 
+test("the release job waits for the shared CI matrix", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  const release = readFileSync(join(root, ".github/workflows/release.yml"), "utf8");
+  assert.match(ci, /^  workflow_call:/m);
+  assert.match(ci, /node: \[22, 24, 26\]/);
+  assert.match(release, /verify:\s*\r?\n\s+uses: \.\/\.github\/workflows\/ci\.yml/);
+  assert.match(release, /release:\s*\r?\n\s+needs: verify/);
+});
+
 test("manifest paths exist", () => {
   for (const path of manifest.pi.extensions || []) {
     assert.ok(existsSync(join(root, path)), `extension exists: ${path}`);

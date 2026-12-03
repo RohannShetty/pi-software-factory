@@ -1,11 +1,11 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJiti } from 'jiti';
 import { checkEditAllowed } from '../lib/gates.js';
-import { createState, readState, writeState } from '../lib/state.js';
+import { createState, readState, statePath, writeState } from '../lib/state.js';
 
 // A custom signing-secret location must be protected, not only the default one.
 const SECRET_DIR = mkdtempSync(join(tmpdir(), 'factory-secret-'));
@@ -56,6 +56,43 @@ test('an irreversible plan needs a complete spec before asking for approval', as
   ctx.ui.confirm = async () => assert.fail('approval requested for an empty replan');
   await command.handler('approve', ctx);
   assert.equal(readState(ctx.cwd).stage, 'SPEC');
+});
+
+test('a wide spec compares canonical test commands', async t => {
+  const ctx = fixture(t);
+  const reply = await tool.execute('', { action:'set_spec', acceptance:['run the suite'], risk:'wide',
+    testCommand:'npm test', verifyCommand:'npm test ' }, null, null, ctx);
+  assert.match(reply.content[0].text, /same targeted command/);
+  assert.equal(readState(ctx.cwd).stage, 'TRIAGE');
+});
+
+test('start cannot replace corrupt terminal state', async t => {
+  const ctx = fixture(t);
+  const corrupted = { ...createState('unreadable ticket'), stage: 'DONE', sig: 'invalid-signature-fixture' };
+  writeFileSync(statePath(ctx.cwd), JSON.stringify(corrupted));
+  const reply = await tool.execute('', { action:'start', title:'new ticket' }, null, null, ctx);
+  assert.match(reply.content[0].text, /integrity check/);
+  assert.equal(readState(ctx.cwd).tampered, true);
+});
+
+test('mutating commands refuse corrupt state before asking for confirmation', async t => {
+  const ctx = fixture(t);
+  ctx.hasUI = true;
+  ctx.isIdle = () => true;
+  ctx.ui.confirm = async () => assert.fail('must reject before confirming');
+  for (const [stage, sub] of [['TRIAGE', 'fix'], ['BLOCKED', 'replan'], ['SPEC', 'approve']]) {
+    const fixtureState = createState('corrupt fixture');
+    fixtureState.stage = stage;
+    fixtureState.spec.risk = 'irreversible';
+    if (stage === 'SPEC') Object.assign(fixtureState.spec, {
+      acceptance: ['existing spec'], testCommand: 'node --test test/example.test.js', verifyCommand: 'npm test',
+    });
+    writeFileSync(statePath(ctx.cwd), JSON.stringify({ ...fixtureState, sig: 'invalid-fixture-signature' }));
+    await command.handler(sub, ctx);
+    const rejected = readState(ctx.cwd);
+    assert.equal(rejected.tampered, true);
+    assert.equal(rejected.stage, stage);
+  }
 });
 
 test('protected global paths are denied in FIX and in each shell hook', async () => {

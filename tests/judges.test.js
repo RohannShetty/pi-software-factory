@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { jevGate } from "../lib/jev-gates.js";
@@ -116,6 +116,16 @@ test("a skipped independent review never renders as PASS", () => {
   const state = stateFor("contained");
   state.evidence.independentReview = { ok: true, skipped: true };
   assert.match(summary(state), /^Independent review: skipped$/m);
+});
+
+test("reviewer accepts an extensionless Node launcher", async (t) => {
+  const cwd = project(t);
+  const entry = join(cwd, "pi");
+  const script = process.platform === "win32" ? entry : join(cwd, "cli.cjs");
+  if (script !== entry) symlinkSync(script, entry);
+  writeFileSync(script, `process.stdin.resume(); console.log('FACTORY_REVIEW_JSON: {"verdict":"PASS","blocking":[],"notes":"launcher works"}');`);
+  const result = await independentReview({ cwd, entry, model: "test/model", prompt: "brief", timeoutMs: 5000 });
+  assert.equal(result.ok, true, result.reason);
 });
 
 test("reviewer receives a large brief on stdin with read-only tools and a final sentinel", async (t) => {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createState } from "../lib/state.js";
@@ -157,6 +157,7 @@ test("recognizes zero runs and all-skipped reporter summaries", () => {
     ["rspec", "2 examples, 0 failures, 2 pending"],
     ["pytest", "================ 2 skipped, 1 deselected in 0.01s ================"],
     ["go test", "ok  example.com/project  0.003s [no tests to run]"],
+    ["go test", "testing: warning: no tests to run\nPASS\nok example.com/project 0.003s"],
     ["cargo test", "running 2 tests\ntest result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out"],
     ["deno test", "ok | 0 passed | 0 failed | 2 ignored (9ms)"],
   ];
@@ -180,7 +181,7 @@ test("does not treat real failures or mixed suites as zero tests", () => {
 });
 
 test("rejects commands that mask failure, only evaluate, or only list", () => {
-  for (const command of ["npm test || ls", "npm test; ls", "npm test | tee log", "node -p 0", "node --print 0", "py -c pass", "sh -c true", "cargo test -- --list", "go test -list .", "pytest --co", "pytest --collect", "deno eval 1", "bun -e 1", "ruby -e 1", "perl -e 1", "powershell -Command true"]) {
+  for (const command of ["npm test || ls", "npm test; ls", "npm test | tee log", "node -p 0", "node --print 0", "py -c pass", "sh -c true", "cargo test -- --list", "go test -list .", "pytest --co", "pytest --collect", "deno eval 1", "cargo test --no-run", "node --no-warnings -e 1", "bun -e 1", "ruby -e 1", "perl -e 1", "powershell -Command true"]) {
     assert.equal(validateTestCommand(command).ok, false, command);
   }
   assert.equal(validateTestCommand("npm run prepare && npm test").ok, true);
@@ -213,6 +214,10 @@ test("requires a structured review and retro", () => {
       ].join("\n"),
     );
     assert.equal(validateReviewArtifact(".factory/review.md", cwd).ok, true);
+    const reviewPath = join(cwd, ".factory", "review.md");
+    const review = readFileSync(reviewPath, "utf8");
+    writeFileSync(reviewPath, review.replace("\nNone\n", "\n"));
+    assert.equal(validateReviewArtifact(".factory/review.md", cwd).ok, false);
 
     writeFileSync(join(cwd, ".factory", "review.md"), "## Standards\nfine\n\n## Spec\nfine\n\nVerdict: FAIL\n");
     assert.equal(validateReviewArtifact(".factory/review.md", cwd).ok, false);

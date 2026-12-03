@@ -22,7 +22,7 @@ import { doctorLines, pickRoleLoop, settingsMenu, setupWizard, syncUi, updateVen
 
 function parseFactoryArgs(args: string) {
   const trimmed = String(args || "").trim();
-  const [sub = "status", ...rest] = trimmed.split(/\s+/);
+  const [sub = "status", ...rest] = trimmed ? trimmed.split(/\s+/) : [];
   return { sub, rest, tail: rest.join(" ") };
 }
 
@@ -149,6 +149,8 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     // Risk is monotonic per ticket; set_spec still rejects any downgrade.
     state.evidence.redTest = null;
     state.evidence.greenTest = null;
+    state.evidence.verifyFingerprint = null;
+    state.evidence.uiEscalation = null;
     state.evidence.humanApprovals = [];
     advance(state, "SPEC", `Replanned after block (plan v${state.spec.planVersion})`);
     const saved = writeState(ctx.cwd, state);
@@ -181,9 +183,20 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     }
     const ok = await ctx.ui.confirm(
       `Approve irreversible ticket ${state.ticket.id}?`,
-      `${state.spec.acceptance.join("\n")}\n\nThis authorizes the agent to edit and verify the repo.`,
+      [
+        `Risk: ${state.spec.risk}; UI evidence: ${state.spec.ui ? "required" : "not declared"}`,
+        `Test: ${state.spec.testCommand}`,
+        `Verify: ${state.spec.verifyCommand}`,
+        "",
+        ...state.spec.acceptance,
+      ].join("\n"),
     );
     if (!ok) return { action: "handled" as const };
+    const latest = safeReadState(ctx.cwd);
+    if (latest.error || latest.state?.sig !== state.sig) {
+      ctx.ui.notify("The factory state changed during confirmation. Review the current spec and confirm again.", "warning");
+      return { action: "handled" as const };
+    }
     recordApproval(state, tail || "approved at SPEC");
     advance(state, "RED_TEST", "Human approved irreversible ticket");
     const saved = writeState(ctx.cwd, state);
