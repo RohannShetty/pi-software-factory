@@ -13,6 +13,19 @@ test("distribution docs do not advertise the unpublished npm install or optional
   }
 });
 
+test("the operator manual and release metadata describe the same package", () => {
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
+  assert.equal(lock.version, manifest.version);
+  assert.equal(lock.packages[""].version, manifest.version);
+  assert.ok(changelog.includes(`## [${manifest.version}]`));
+  assert.ok(readme.includes(`pi install git:github.com/RohannShetty/pi-software-factory@v${manifest.version}`));
+  for (const section of ["Install", "Quick start", "Commands", "Configuration", "How it works", "Module map", "Troubleshooting"]) {
+    assert.ok(readme.includes(`## ${section}\n`) || readme.includes(`## ${section}\r\n`), section);
+  }
+});
+
 test("the release job waits for the shared CI matrix", () => {
   const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
   const release = readFileSync(join(root, ".github/workflows/release.yml"), "utf8");

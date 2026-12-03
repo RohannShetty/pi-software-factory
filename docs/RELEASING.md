@@ -51,7 +51,7 @@ The npm package is unpublished. Do not publish to npm.
 
 ## Install channels
 
-- **Pinned Git tag:** `pi install git:github.com/RohannShetty/pi-software-factory@v0.5.1`. Change the pin explicitly when upgrading.
+- **Pinned Git tag:** `pi install git:github.com/RohannShetty/pi-software-factory@v0.5.2`. Change the pin explicitly when upgrading.
 - **GitHub Release tarball:** Extract the archive and install the package folder with `pi install <folder>`.
 - **Local checkout:** `pi install <checkout>`. Update the checkout with Git, then run `/reload`.
 

@@ -29,13 +29,7 @@ unpublished. You can also extract the tarball from a GitHub Release and install
 that folder. Use only one registration.
 
 ```bash
-pi install D:/github_softwares/pi-software-factory
-```
-
-For a one-off run without changing settings:
-
-```bash
-pi -e D:/github_softwares/pi-software-factory
+pi install git:github.com/RohannShetty/pi-software-factory@v0.5.2
 ```
 
 ## 3. Run setup once
@@ -54,9 +48,10 @@ It checks three things:
 | Jev | a provider key was found, with the profile and model |
 | role models | each configured role exists in this session |
 
-`/factory doctor` prints the same checks and the active constraint count. `/factory settings` edits
-Jev, ego, timeout, and config. `/factory roles` opens a model picker for each
-role.
+`/factory doctor` prints the same checks and the active constraint count.
+`/factory settings` edits Jev, ego, and the project timeout. `/factory roles`
+opens a model picker. The [operator manual](../README.md) explains each menu
+option and the module boundaries.
 
 ## 4. Start a ticket
 
@@ -91,24 +86,24 @@ Check progress at any time:
 /factory status
 ```
 
-## 6. Try it on the sandbox first
+## 6. Try it in a disposable repository
 
-The sandbox is deliberately broken:
-
-```bash
-cd D:/github_softwares/factory-sandbox
-npm test          # fails: 3 !== 6 and 7 !== 10
-npm start         # http://127.0.0.1:4310 shows the wrong total
-```
-
-Then run the loop on it. The expected fix is one line in `src/cart.js`:
+Create a new Git repository with a file named `total.cjs`:
 
 ```js
-return item.price * item.quantity;
+module.exports = (price, quantity) => price + quantity;
 ```
 
-Expected end state: `.factory/state.json` says `DONE`, the test passes, and the
-review and retro files exist.
+Give it a `package.json` with `"scripts": {"test": "node --test"}` and commit
+the broken baseline. Start Pi in this repository and run:
+
+```text
+/factory fix A price of 4 and quantity of 3 should total 12, not 7. Add a targeted Node test first.
+```
+
+Use `contained` risk for this fixture. The agent should first prove the new
+test fails, then change addition to multiplication and record verification,
+review, and retro. Confirm `DONE` with `/factory status`.
 
 ## 7. If a gate blocks you
 

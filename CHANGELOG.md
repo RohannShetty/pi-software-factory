@@ -2,14 +2,56 @@
 
 ## [Unreleased]
 
-- Jev stack corrected to **TypeSafe + OpenCode Go**. Pi auth providers `typesafe`
-  and `opencode-go` are read directly; `OPENCODE_API_KEY` works as an env
-  override. OpenRouter was removed. `opencode-zen` remains only as a legacy
-  alias.
-- The optional Vercel profile now uses
-  `https://ai-gateway.vercel.sh/typesafe/v1`; it is not auto-detected or shown in
-  the setup menu.
-- Added live validation for both providers and a legacy-alias test.
+## [0.5.2] - 2026-12-03
+
+Release hardening from AGY audits #3 and #4. The npm package remains unpublished;
+use the Git tag, GitHub Release tarball, or a local checkout.
+
+### Added
+
+- `/factory learn` lets a human confirm a single-line retro proposal or a
+  supplied rule. Normalized rules are deduplicated and capped at 30. `init`
+  creates the ledger and `doctor` shows its active count.
+- Stage-aware resume, signed Git fingerprints for evidence, and a best-effort
+  terminal metrics ledger for `DONE` and `BLOCKED`.
+- Locked dev dependencies, strict extension typecheck, and self-contained test
+  fixtures. CI runs on Node 22, 24, and 26; release upload waits for that matrix.
+- A README operator manual with install and upgrade paths, settings, roles,
+  modules, each command, and troubleshooting.
+
+### Changed
+
+- Real verification and review rejections reopen `FIX` with bounded per-plan
+  recovery. Malformed artifacts can be corrected without wiping green evidence.
+- Required independent reviews run in a fresh, read-only Pi process with stdin,
+  a strict final verdict, bounded untracked excerpts, and a post-review diff
+  check. Reviewer model identity and same-model warnings are recorded.
+- Supported Jev profiles are **TypeSafe** and **OpenCode Go**, using Pi auth or
+  environment fallbacks. `opencode-zen` is a legacy alias. Browser probability
+  and review confidence are recorded separately. Optional judges skip only
+  when allowed by the risk tier.
+- Retros now propose rules instead of silently modifying standing instructions.
+
+### Fixed
+
+- Agent-callable reset, risk downgrade across replan, stale or tampered approval,
+  and signing of corrupted state through mutating commands. Irreversible approval
+  shows and binds the current plan and spec.
+- Node 26 zero-test output, all-skipped and false-red runs, and known eval-only,
+  list-only, and masked test commands. Invalid runs cannot count as green and
+  consume a bounded budget. `frontend/` and `web/` trigger UI checks.
+- Disabled or insufficient judges that could pass required gates, skipped
+  reviews shown as PASS, and reviewer launch through extensionless POSIX npm
+  symlinks. Isolated Pi auth no longer falls back to the user's default directory.
+- Git evidence errors mistaken for empty diffs, changes to pre-existing dirty
+  files, verification-to-retro drift, and Git repos without an initial commit.
+- Windows `git.js` command shadowing, unbounded Git argument lists, shell
+  interpolation of vendor paths, and atomic state/config retry and cleanup.
+- Protection for the resolved signing-secret path and harness-owned files on
+  both Bash and PowerShell. These controls remain trusted-local guardrails.
+
+See [release evidence](docs/EVIDENCE.md) and the
+[independent audit disposition](docs/AGY-AUDIT-4-RESPONSE.md).
 
 ## [0.5.1] - 2026-12-03
 

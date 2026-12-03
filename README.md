@@ -1,246 +1,157 @@
-# pi-software-factory
+# Pi Software Factory
 
-A Pi package that adds a gated bug-fix loop to any repository:
+Pi Software Factory is a Pi extension for fixing one bug at a time with recorded evidence. It keeps the agent from editing source before a failing test and from closing a ticket before verification, review, and a retrospective.
 
-> npm package: **`pi-software-factory-gated`**. The npm name
-> `pi-software-factory` is owned by another publisher; the GitHub repository
-> keeps the shorter name.
-
+```text
+TRIAGE → SPEC → RED_TEST → FIX → VERIFY → REVIEW → RETRO → DONE
+                            ↑       │        │        │
+                            └───────┴────────┴────────┘  evidence rejected
+BLOCKED → SPEC                                         /factory replan
 ```
-TRIAGE -> SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE
-```
-
-The harness enforces the order. The agent cannot edit source before there is an
-agreed definition of done, and cannot claim success without a passing test and,
-for UI changes, browser evidence.
 
 ## Install
 
-Git, pinned:
+You need [Pi](https://pi.dev/), Node.js **22.19 or later**, Git, and the test runner for the repository you want to fix. Use an interactive Pi session or an RPC client for the full loop. Install ego(lite) for browser verification and configure Jev plus a reviewer model for `wide` or `irreversible` tickets.
+
+**Pinned release:**
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.5.1
+pi install git:github.com/RohannShetty/pi-software-factory@v0.5.2
 ```
 
-The npm package is unpublished. Use the Git tag, a GitHub Release tarball
-(extract it, then install the folder), or a local checkout.
+Add `-l` to install for the current project only. Start Pi from the **target repository**, not from the package checkout. Use one registration: a global install and a project-local copy can register `factory_state` twice.
 
-Local checkout:
+**Other channels:** Install a checkout with `pi install <checkout>`, or extract the tarball from [GitHub Releases](https://github.com/RohannShetty/pi-software-factory/releases) and run `pi install <extracted-package-folder>`. The npm package is named `pi-software-factory-gated` but is unpublished.
 
-```bash
-pi install D:/github_softwares/pi-software-factory
-```
+## Quick start
 
-Or try one run without changing settings:
+In the target repository, open Pi and run these in order:
 
-```bash
-pi -e D:/github_softwares/pi-software-factory
-```
-
-Do not load the same package twice (for example a global git install and a
-project-local install). Pi reports a `factory_state` tool conflict. Use one
-channel per machine or per project.
-
-Then, inside a repository:
-
-```text
-/factory fix cart total ignores quantity
-```
+1. `/factory doctor` — check the loaded version, ticket state, ego, Jev, available role models, project docs, and active constraint count.
+2. `/factory setup` — choose **Set Jev profile**, **Pick role models**, or **Open settings** as needed. Use Pi's `/login` to configure a missing provider. Install and onboard [ego(lite)](https://lite.ego.app/) for UI tickets.
+3. `/factory init` — create the repository docs and answer the agent's questions about real terms and test seams. Use `/factory init --quick` to create the files without the interview. Existing files are preserved.
+4. `/factory fix cart total ignores quantity` — start one ticket. Give it a concrete failing case, expected behavior, a targeted test command, and the full verification command.
+5. `/factory status` — see which gate is active and what is missing. Use `/factory resume` after reopening Pi. After `DONE`, inspect the diff and evidence before committing.
 
 ## Commands
 
-| Command | What it does |
+| Command | Use it to |
 |---|---|
-| `/factory fix <description>` | Starts or resumes one bug-fix loop |
-| `/factory init` | Creates a glossary, ADR, project context, and constraints file |
-| `/factory status` | Shows stage, spec, evidence, next action |
-| `/factory resume` | Continues the active ticket at its current stage |
-| `/factory learn [rule]` | Asks a human to accept a rule or the latest retro proposal |
-| `/factory replan` | Re-specs a BLOCKED ticket, preserving attempts |
-| `/factory approve` | Human sign-off for an `irreversible` ticket at SPEC |
-| `/factory setup` | Walkthrough: ego, Jev, role models |
-| `/factory settings` | Edit project settings |
-| `/factory roles` | Pick a model for each role |
-| `/factory doctor` | Check package, state, ego, Jev, models, vendor |
-| `/factory update [--apply]` | Check or update vendored skills |
-| `/factory verify` | Run test and browser verification |
-| `/factory reset` | Clears the current ticket |
-| `/factory help` | Lists commands and gates |
+| `/factory fix <description>` | Start a ticket or continue empty triage. Use `resume` for an existing spec. |
+| `/factory init [--quick]` | Create the glossary, example ADR, project context, and human-confirmed constraints file. |
+| `/factory status` | Show the signed ticket, risk, commands, evidence, and next action. |
+| `/factory resume` | Continue at the current stage without replaying triage. |
+| `/factory replan` | Return a `BLOCKED` ticket to `SPEC` with a new plan, the same risk, and prior attempt history. |
+| `/factory approve` | Confirm the exact spec of an `irreversible` ticket at `SPEC`. Requires interactive confirmation. |
+| `/factory verify` | Prepare the verification prompt, including browser guidance. Use the recorded factory action to advance the gate. |
+| `/factory learn [rule]` | Confirm a standing rule. With no argument, offer the latest retro proposal. Interactive only. |
+| `/factory setup` | Run diagnostics, initialize docs, pick role models, choose a Jev profile, or open settings. |
+| `/factory settings` | Change project settings, show the merged config, or reset the project overrides. |
+| `/factory roles` | Pick available Pi models for each role. A model preference does not start a subagent. |
+| `/factory doctor` | Diagnose a partial setup without starting a ticket. |
+| `/factory update [--apply]` | Check for vendored skill updates. `--apply` requires interactive confirmation and overwrites the vendored copies. It does **not** update the Pi package. |
+| `/factory reset` | Abandon the active ticket and back up its state. Interactive only; use `replan` for recoverable failures. |
+| `/factory help` | List available commands and gates. |
 
-## Gates
+## Configuration
 
-1. **SPEC** — acceptance criteria and a test command must exist.
-2. **RED_TEST** — the test must fail before source edits are allowed.
-3. **FIX** — source edits allowed; the test must pass to advance.
-4. **VERIFY** — test evidence required; browser evidence required for UI changes.
-5. **REVIEW** — `.factory/review.md` must contain `## Standards`, `## Spec`,
-   `## Follow-ups`, and `Verdict: PASS`. Unchecked follow-ups become tickets in
-   `.factory/tickets/`.
-6. **RETRO** — `.factory/retro.md` must name the root cause and the prevention.
+Settings merge in this order: built-in defaults → package [`factory.config.json`](factory.config.json) → `~/.pi/agent/factory/config.json` → `<repo>/.factory/config.json`. The interactive menu edits the project layer. Resetting it restores the global and package defaults. Keep credentials in Pi auth or environment variables, not in a config file; **Show effective config** displays the merged settings.
 
-If FIX fails three times, the ticket moves to **BLOCKED**. Edits are locked and
-`/factory replan` returns to SPEC with the attempt log and risk tier preserved.
+### Setup, settings, and roles
 
-Jev is used as a typed judge at the evidence and review gates. If Jev is not
-configured or is unreachable, a `contained` ticket records `skipped` and falls
-back to the deterministic checks. `wide` and `irreversible` tickets fail closed.
+- **Setup:** Opening the menu shows diagnostics. **Show checks** dismisses the menu without changing settings. **Initialize project docs** creates templates. **Pick role models**, **Set Jev profile**, and **Open settings** take you directly to those controls.
+- **Jev settings:** choose `auto`, `typesafe`, or `opencode-go`; optionally override the model. The low-confidence switch and floor apply to supplied choice confidence or browser evidence probability. Turning off Jev does not let a required gate pass.
+- **Ego settings:** set an executable path or leave it blank for auto-detection. **Ego required for UI** controls automatic escalation when the diff contains UI paths. If the spec explicitly declares UI work, browser evidence is required either way. `EGO_BROWSER_PATH` is an environment fallback.
+- **Limits:** the menu sets the test timeout. The default is 300 seconds. A spec can override it from 5 seconds to 30 minutes. Config also bounds failed fixes, environment failures, invalid runs, and verification/review recoveries. Default budgets are three per plan; a fourth gate rejection blocks after three recoveries.
+- **Roles:** planner, worker, reviewer, researcher, scout, and evidence auditor are model preferences. The required independent reviewer uses a separate process and prefers a different available model from the current session. A single-model install still reviews in a fresh process and warns about the match.
 
-## Risk tiers
+### Jev providers
 
-`factory_state set_spec` accepts `risk`:
+| Profile | Pi auth | Environment fallback | Default model |
+|---|---|---|---|
+| `typesafe` | `typesafe` | `TYPESAFE_API_KEY` | `jev-latest` |
+| `opencode-go` | `opencode-go` | `OPENCODE_API_KEY` | `jev-1.13-free` |
 
-| Risk | Extra gate |
+`auto` tries TypeSafe first, then OpenCode Go. The environment credential takes precedence within its profile. `PI_CODING_AGENT_DIR` selects the Pi auth directory; the default is `~/.pi/agent`. `FACTORY_JEV_PROFILE` and `FACTORY_JEV_MODEL` override the configured profile and model. `opencode-zen` is only a legacy alias for `opencode-go`.
+
+## How it works
+
+A **ticket** is the signed record of one bug. Its **plan** defines acceptance criteria, test and verification commands, risk, and whether browser evidence is required. The **runner** executes the tests. **Evidence** is what lets the ticket cross a gate: test exits, logs, a screenshot, review verdicts, and the retro. The **reviewer** checks the change against the plan; **constraints** are standing rules humans can carry into later tickets.
+
+| Stage | What must happen |
 |---|---|
-| `contained` | Current gates |
-| `wide` | Distinct full-suite `verifyCommand` + fresh-process independent review |
-| `irreversible` | Human `/factory approve` at SPEC, then the wide gates; headless fails closed |
+| `TRIAGE` | Inspect the reported behavior without editing the source. |
+| `SPEC` | Record acceptance criteria and runnable test commands. If irreversible, wait for the human's approval of this plan and spec. |
+| `RED_TEST` | Add or adjust a test that fails for the reported reason. Only test edits are allowed. A command error, passing run, or zero-test run is not red evidence. |
+| `FIX` | Make the smallest source change that passes the targeted test without weakening it. |
+| `VERIFY` | Run the recorded verification command, check Git evidence and test tampering, and record browser evidence if required. |
+| `REVIEW` | Write `.factory/review.md` with `## Standards`, `## Spec`, `## Follow-ups` (`None` or `- [ ] …`), and `Verdict: PASS` or `Verdict: FAIL`. Required tickets also run the fresh-process reviewer. |
+| `RETRO` | Write `.factory/retro.md` with `Root cause:` and `Prevention:`. Optionally propose one single-line rule up to 160 characters. |
+| `DONE` | The ticket is closed. Start another ticket to work on the next bug. |
+| `BLOCKED` | A retry budget is exhausted. Inspect the evidence and use `/factory replan`; do not reset just to retry. |
 
-The independent reviewer runs `pi -p` in a fresh process with read-only tools.
-It receives the spec, a bounded diff excerpt, and test evidence over stdin.
-The gate requires a valid final verdict and rejects changed evidence.
+A malformed screenshot or review artifact can be fixed in place. A real code, test, or gate rejection returns the ticket to `FIX` and clears green evidence; repeated rejections block the plan. The Git fingerprint ties review and retro to the contents verified earlier. Editing those contents invalidates the evidence. A replan keeps the risk tier and attempt history, and an irreversible replan needs fresh approval.
 
-## Jev profiles
+### Risk tiers
 
-The supported stack is **TypeSafe** and **OpenCode Go**. Both are read from
-Pi's own auth store when no environment variable is set.
-
-| Profile | Credential | Endpoint |
-|---|---|---|
-| TypeSafe (primary) | Pi auth `typesafe`, or `TYPESAFE_API_KEY` | `https://api.typesafe.ai/v1/systemone` |
-| OpenCode Go (Jev from the subscription) | Pi auth `opencode-go`, or `OPENCODE_API_KEY` | `https://opencode.ai/inference/systemone/v1/systemone` |
-
-Auto-detection tries TypeSafe first, then OpenCode Go. To pin one:
-
-```bash
-FACTORY_JEV_PROFILE=typesafe
-FACTORY_JEV_MODEL=jev-latest
-```
-
-```bash
-FACTORY_JEV_PROFILE=opencode-go
-FACTORY_JEV_MODEL=jev-1.13-free
-```
-
-Only these two profiles are supported. `opencode-zen` is accepted only as a
-legacy alias for `opencode-go`.
-
-## Browser verification
-
-The `factory-verify` skill drives [ego(lite)](https://lite.ego.app/) through the
-`ego-browser` skill. The verifier opens the app in an ego Space, follows the
-acceptance flow, and records a screenshot path plus console notes. The harness
-does not handle passwords or OTPs.
-
-`ego-browser` does not have to be on PATH. The package checks `EGO_BROWSER_PATH`
-and the standard Windows install location
-(`C:\Program Files\Citro Labs\ego lite\Application\*\ego-browser.exe`). Run
-`/factory doctor` to see what it found.
-
-## Settings
-
-Project settings live in `.factory/config.json` and override package defaults:
-
-```json
-{
-  "jev": { "profile": "typesafe", "model": "jev-latest", "enabled": true },
-  "ego": { "requireForUiChanges": true },
-  "limits": { "testTimeoutMs": 120000 },
-  "roles": { "worker": "opencode-go/deepseek-v4.1-flash" }
-}
-```
-
-Use `/factory settings` and `/factory roles` rather than editing by hand. Global
-settings live at `~/.pi/agent/factory/config.json`.
-
-## Matt Pocock skills
-
-The package vendors Matt Pocock's upstream skills unmodified under
-`skills/vendor/mattpocock/` (MIT, commit `fe3b143d813e0d9f0b22531e4e4c5f239745d643`).
-`factory-fix` is a thin wrapper around `diagnosing-bugs`, `tdd`, `code-review`,
-`retro`, and the `software-factory` vocabulary. See
-`skills/vendor/mattpocock/README.md` for provenance.
-
-Check for upstream changes:
-
-```text
-/factory update
-```
-
-Apply them:
-
-```text
-/factory update --apply
-```
-
-The update script clones upstream, copies the selected skill directories, and
-rewrites `VENDORED.json` with the new commit. It does not touch your wrapper
-skills.
-
-## Package updates
-
-How the package itself updates depends on how it was installed:
-
-| Install | Update |
+| Risk | Requirements |
 |---|---|
-| Local path (`pi install D:/...`) | `git pull` in the package, then `/reload` |
-| Git (`pi install git:github.com/you/repo@v1`) | `pi update --extensions` |
-| Extracted release tarball | Extract and install the new release instead of loading both copies |
+| `contained` | Local tests and artifacts. An unavailable Jev judge is recorded as skipped, not as a pass. |
+| `wide` | A distinct full-suite verification command, a working Jev judge, and a fresh-process independent review. |
+| `irreversible` | The wide gates plus interactive `/factory approve` for the exact plan and spec. Headless approval is unavailable. |
 
-Vendored skills are copies, not a live dependency. They update only when you run
-`/factory update --apply` and commit the result.
+### Browser verification, review, and retro
 
-## Design
+For UI work, the `factory-verify` skill uses ego-browser to follow the acceptance flow. Capture a real screenshot in the target repository, note console or request failures, and submit it with `record_browser`. The harness checks the screenshot structure. Jev receives browser metadata and notes, not image pixels. Do not enter passwords or OTPs for the agent.
 
-See [docs/DESIGN.md](docs/DESIGN.md) for the stage machine, service slots,
-failure modes, and the revised roadmap. See [docs/AGY-AUDIT.md](docs/AGY-AUDIT.md)
-for the independent AGY audit and [docs/ROADMAP.md](docs/ROADMAP.md) for our
-response and revised sequence. See [docs/AUDIT.md](docs/AUDIT.md) for the
-hardcore package audit. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for live runs.
-See [docs/SELF-REVIEW-0.4.0.md](docs/SELF-REVIEW-0.4.0.md) for the v0.4.0
-self-review. See [docs/REFERENCES.md](docs/REFERENCES.md) for every upstream tool,
-skill, package, and research link.
+The independent reviewer gets the spec, test evidence, and bounded diff via stdin. It has read-only Pi tools, no shell, and must return a structured final verdict. Approved review follow-ups become files in `.factory/tickets/`. The retro does not write standing rules: `/factory learn` confirms, normalizes, deduplicates, and saves them, up to 30. Active rules appear at kickoff, `SPEC`, and `REVIEW`.
 
-## State
+### State and project files
 
-State lives in `.factory/state.json` in the target repository. Evidence logs and
-review/retro files live under `.factory/`. Terminal transitions append one
-best-effort metrics row per plan to `.factory/metrics.jsonl`.
+| Path in the target repository | Contents |
+|---|---|
+| `.factory/state.json` | Harness-owned signed state, including the current plan and gate history. |
+| `.factory/config.json` | Project settings. Use `/factory settings` or `/factory roles`. |
+| `.factory/evidence/` | Test and verification logs; also the suggested screenshot location. |
+| `.factory/review.md`, `.factory/retro.md`, `.factory/tickets/` | Review, retrospective, and follow-up tickets. |
+| `.factory/metrics.jsonl` | Best-effort terminal records on `DONE` or `BLOCKED`, including risk, time, attempts, and reviewer identity. |
+| `GLOSSARY.md`, `docs/adr/`, `docs/factory/PROJECT.md` | Project terminology, decisions, test commands, source roots, and UI surfaces. |
+| `docs/factory/CONSTRAINTS.md` | Human-confirmed standing rules. |
 
-## Project docs
+Keep `.factory/` out of commits unless you deliberately choose to share selected evidence. Do not edit the signed state or signing key. An integrity error calls for operator inspection and an interactive reset, not a new signature from the agent.
 
-`/factory init` creates:
+## Module map
 
-```text
-GLOSSARY.md
-docs/adr/0001-record-architecture-decisions.md
-docs/factory/PROJECT.md
-docs/factory/CONSTRAINTS.md
-```
+| Module | Responsibility |
+|---|---|
+| [`extensions/factory/index.ts`](extensions/factory/index.ts) | Registers the `/factory` command, `factory_state`, and the tool/context hooks. |
+| [`extensions/factory/actions.ts`](extensions/factory/actions.ts) | Commands, human confirmations, and follow-up ticket files. |
+| [`extensions/factory/state-tool.ts`](extensions/factory/state-tool.ts) | Stage actions: set the spec, run tests, verify, review, recover, and record retro. |
+| [`extensions/factory/ui.ts`](extensions/factory/ui.ts) | Setup, settings, roles, status widget, and doctor. |
+| [`lib/state.js`](lib/state.js), [`lib/atomic-write.js`](lib/atomic-write.js) | Signed state, stage transitions, budgets, and atomic writes. |
+| [`lib/gates.js`](lib/gates.js), [`lib/git-helpers.js`](lib/git-helpers.js), [`lib/shell.js`](lib/shell.js) | Tool and artifact checks, Git diffs and fingerprints, command execution, and logs. |
+| [`lib/jev.js`](lib/jev.js), [`lib/jev-gates.js`](lib/jev-gates.js), [`lib/review.js`](lib/review.js), [`lib/ego.js`](lib/ego.js) | Typed judge client and policy, independent reviewer, and browser discovery. |
+| [`lib/config.js`](lib/config.js), [`lib/prompt.js`](lib/prompt.js), [`lib/init.js`](lib/init.js), [`lib/constraints.js`](lib/constraints.js), [`lib/metrics.js`](lib/metrics.js) | Settings, stage-aware prompts, project docs, confirmed rules, and outcome metrics. |
+| [`skills/`](skills/), [`prompts/`](prompts/), [`tests/`](tests/), [`.github/workflows/`](.github/workflows/) | Factory instructions, vendored skills, regression tests, CI, and release automation. |
 
-It is idempotent: existing files are kept. The kickoff reads them when present,
-and the agent is told to run `/factory init` before inventing domain language.
-Retro can propose a single-line rule; only `/factory learn` with interactive
-confirmation adds it to the active constraints (max 30).
+The vendored Matt Pocock skills are MIT-licensed copies, not a live dependency. See [vendor provenance](skills/vendor/mattpocock/README.md) before updating them.
 
-## Contributing and release
+## Troubleshooting
 
-- [CONTRIBUTING.md](CONTRIBUTING.md)
-- [SECURITY.md](SECURITY.md)
-- [docs/RELEASING.md](docs/RELEASING.md)
+- **Duplicate `factory_state`:** Run `pi list`. Keep only the intended global or project-local install and reload Pi.
+- **Jev missing or review rejected:** Run `/factory doctor`, confirm Pi auth and role availability, and check the recorded reason. `wide` and `irreversible` cannot skip required judges.
+- **Red test passed, found no tests, or was all skipped:** Target a test that executes the bug path. Fix the test command before consuming another attempt.
+- **Repo changed since verification:** Re-run the targeted test and verification before review. Do not edit or hand-format source once evidence is recorded.
+- **Browser evidence missing:** Use ego-browser to capture the actual acceptance flow. A plain `record_verify` cannot close explicitly UI work.
+- **Integrity failure:** Inspect the repository and backups as the operator. Confirm `/factory reset` only if you intend to abandon the active state.
 
-## Limitations
+The tool guards and independent reviewer are **not** operating-system sandboxes. Local processes outside Pi can still change files. The signing key is local, and reviewed diffs can be sent to the configured model providers. Keep credentials out of reviewed trees. See [SECURITY.md](SECURITY.md).
 
-- The edit gate covers Pi's `edit` and `write` tools. Shell commands can still
-  write source files; read the diff before approving. `.factory/state.json` is
-  the exception: direct writes are blocked and the file is HMAC-signed.
-- For `contained` tickets, the worker still writes the review itself. `wide` and
-  `irreversible` tickets add a fresh-process independent reviewer; `irreversible`
-  also requires `/factory approve` in an interactive session.
-- Jev gates are advisory for `contained` when no key is configured. `wide` and
-  `irreversible` fail closed when Jev is unavailable.
-- `/factory fix` needs an interactive or RPC session. Print mode exits before a
-  follow-up turn can start.
-- The vendored skills update only through `/factory update --apply`; they are not
-  a live dependency.
-- The HMAC key lives on the same machine as the agent. It prevents accidental
-  edits and blind forgery, not a determined local process.
+## Upgrade and contribute
+
+- **Pinned Git install:** Replace the old pin with the new tag in the same install scope, then `/reload` or restart Pi. Do not leave both copies registered.
+- **Local checkout:** Pull the intended revision and reload Pi.
+- **Release tarball:** Install the folder extracted from the new release, replacing the old registration.
+- **Package development:** From a checkout run `npm ci`, `npm test`, `npm run typecheck`, and `npm pack --dry-run`. The npm tarball does not include this development test suite.
+
+See [Quickstart](docs/QUICKSTART.md), [Changelog](CHANGELOG.md), [Release procedure](docs/RELEASING.md), [Live evidence](docs/EVIDENCE.md), [Audit #4 response](docs/AGY-AUDIT-4-RESPONSE.md), and [Contributing](CONTRIBUTING.md).

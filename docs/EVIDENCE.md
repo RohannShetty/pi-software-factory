@@ -260,3 +260,29 @@ Observed results (the live harness ran the two independent calls concurrently):
 {"profile":"typesafe","model":"jev-latest","hasKey":true,"ok":true,"httpStatus":200,"choice":"yes","confidence":1,"noul":1}
 {"profile":"opencode-go","model":"jev-1.13-free","hasKey":true,"ok":true,"httpStatus":200,"choice":"yes","confidence":1,"noul":0.99}
 ```
+
+## 14. Audited release candidate `b70e097`
+
+Three independent Windows checkouts with isolated home and Pi directories ran
+`npm ci`, `npm test`, `npm run typecheck`, `npm pack --dry-run`, and
+`git status --short`. In the sequential matrix, Node 22.23.5, 24.23.0, and
+26.14.0 each exited 0 on every command: 99 tests, 99 passed, 0 failed, 0
+skipped, 112 package files, and clean status. Pack inspection found no state,
+secret, log, or session artifacts. The earlier concurrent Node 26 run failed
+once while collecting Git evidence; it passed alone and in a fresh checkout.
+The cause of that intermittent failure was not confirmed.
+
+Real Pi RPC sessions loaded the candidate extension explicitly and exercised
+the generated Git fixtures. Contained `T-mx7e1ym1` and wide `T-mx7e74ef`
+recorded red, green, verification, review, and retro, then returned `DONE`
+through `factory_state status`. The wide ticket used different targeted and
+full-suite commands and returned `Independent review: PASS`.
+
+A local checkout install with `pi install <checkout> -l` in an isolated Pi
+environment produced one package registration and exactly one `factory`
+command. `/factory doctor` returned `state: none`, `jev: MISSING (profile auto)`,
+and `constraints: 0/30`. This is the pre-tag install proof.
+
+See [AGY-AUDIT-4-RESPONSE.md](AGY-AUDIT-4-RESPONSE.md) for the initial FAIL,
+the fix and independent high-blocker PASS. Hosted CI and the public install
+are verified in release order; these local results do not substitute for them.
