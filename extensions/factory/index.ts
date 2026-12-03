@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { checkEditAllowed } from "../../lib/gates.js";
+import { checkEditAllowed, isProtectedPath, shellTouchesProtected } from "../../lib/gates.js";
 import { buildContextMessage } from "../../lib/prompt.js";
 import { safeReadState, summary } from "../../lib/state.js";
 import { handleFactoryCommand } from "./actions.js";
@@ -97,11 +97,22 @@ export default function factoryExtension(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
     if (isToolCallEventType("bash", event) || isToolCallEventType("powershell", event)) {
       const command = String((event.input as any)?.command || "");
-      if (/\.factory[\\/](state|config)\.json|\.pi[\\/]agent[\\/]factory[\\/](?:secret|config\.json)|FACTORY_SECRET_FILE/i.test(command)) {
+      if (shellTouchesProtected(command, ctx.cwd)) {
         return {
           block: true,
           reason:
             "Factory gate: state/config and the HMAC secret are harness-owned. Do not read, write, move, or delete them with a shell.",
+        };
+      }
+      return;
+    }
+    if (isToolCallEventType("read", event)) {
+      const readPath = (event.input as any)?.path;
+      if (readPath && isProtectedPath(readPath, ctx.cwd)) {
+        return {
+          block: true,
+          reason:
+            "Factory gate: state/config and the HMAC secret are harness-owned. Read them through /factory status instead.",
         };
       }
       return;

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as factoryState from "../lib/state.js";
 import {
   advance,
   createState,
@@ -67,6 +68,35 @@ test("detects a tampered state file", () => {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+});
+
+test("a failed state write cleans up its temp file", () => {
+  const cwd = temp();
+  try {
+    // A directory at the target path makes the final rename fail.
+    mkdirSync(join(cwd, ".factory", "state.json"), { recursive: true });
+    assert.throws(() => writeState(cwd, createState("blocked write")));
+    const leftovers = readdirSync(join(cwd, ".factory")).filter((name) => name.includes(".tmp"));
+    assert.deepEqual(leftovers, []);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("an approval is bound to the approved plan and spec", () => {
+  const state = createState("irreversible change");
+  state.spec.risk = "irreversible";
+  state.spec.acceptance = ["migrates the billing table"];
+  state.spec.planVersion = 1;
+  factoryState.recordApproval(state, "approved at SPEC");
+  assert.match(summary(state), /Human approval: recorded for plan v1/);
+
+  state.spec.planVersion = 2;
+  assert.match(summary(state), /Human approval: REQUIRED/);
+
+  state.spec.planVersion = 1;
+  state.spec.acceptance.push("and drops the legacy column");
+  assert.match(summary(state), /Human approval: REQUIRED/);
 });
 
 test("reset backs up the current state", () => {

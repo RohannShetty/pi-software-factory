@@ -2,17 +2,58 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfigFor } from "../../lib/config.js";
 import { analyzeTestOutput, isUiPath, relativeToCwd, validateBrowserEvidence, validateRetroArtifact, validateReviewArtifact, validateTestCommand } from "../../lib/gates.js";
-import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, testTampering } from "../../lib/git.js";
+import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, testTampering } from "../../lib/git-helpers.js";
 import { jevGate } from "../../lib/jev-gates.js";
 import { independentReview } from "../../lib/review.js";
-import { advance, createState, now, readState, recoverToFix, summary, writeState } from "../../lib/state.js";
+import { advance, createState, currentApproval, needsBrowser, now, readState, recordArtifactError, recoverToFix, summary, writeState } from "../../lib/state.js";
 import { runShell, saveLog, tail, text } from "../../lib/shell.js";
 import { createFollowUpTickets } from "./actions.js";
+import { syncUi } from "./ui.js";
 
 const RISK_RANK: Record<string, number> = { contained: 0, wide: 1, irreversible: 2 };
+const APPROVAL_ACTIONS = new Set(["run_test", "record_verify", "record_browser", "record_review"]);
 
-function hasHumanApproval(state: any) {
-  return Array.isArray(state.evidence?.humanApprovals) && state.evidence.humanApprovals.length > 0;
+function staleApprovalNotice(state: any) {
+  return `Irreversible ticket has no human approval for plan v${Number(state.spec.planVersion || 1)} and this exact spec. Run /factory approve.`;
+}
+
+/** Changed files plus the test-tampering verdict for the current diff. */
+function inspectDiff(state: any, cwd: string) {
+  const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
+  return { changed, tampering: testTampering(cwd, state.spec.baseSha, changed) };
+}
+
+/** The single terminal-evidence check shared by record_verify and record_browser. */
+async function runVerificationCommand(state: any, cwd: string, config: any, label: string) {
+  if (!state.spec.verifyCommand) {
+    return { ok: true as const, evidence: { status: "passed", at: now(), command: state.spec.testCommand } };
+  }
+  const timeoutMs = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
+  const result = await runShell(state.spec.verifyCommand, cwd, timeoutMs);
+  const log = saveLog(cwd, label, state.spec.verifyCommand, result);
+  const analysis = analyzeTestOutput(state.spec.verifyCommand, result);
+  const evidence = {
+    command: state.spec.verifyCommand,
+    exitCode: result.exitCode,
+    status: result.exitCode === 0 ? "passed" : "failed",
+    zeroTests: analysis.zeroTests,
+    commandError: analysis.commandError,
+    log,
+    at: now(),
+  };
+  if (result.exitCode === 0 && !analysis.zeroTests && !analysis.commandError) {
+    return { ok: true as const, evidence };
+  }
+  const failure = analysis.zeroTests
+    ? "Verification command ran zero tests."
+    : analysis.commandError
+      ? "Verification command did not run (missing binary or shell error)."
+      : `Verification command failed (exit ${result.exitCode}).`;
+  return {
+    ok: false as const,
+    evidence,
+    reason: [failure, `Log: ${log}`, tail(result.stdout + result.stderr)].join("\n"),
+  };
 }
 
 function reviewPrompt(state: any, cwd: string, reviewText: string) {
@@ -89,6 +130,26 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     return text("Factory state failed its integrity check. Run /factory reset, then start again.");
   }
 
+  const config = loadConfigFor(cwd);
+  const persist = (): any => {
+    const saved = writeState(cwd, state);
+    syncUi(ctx, saved);
+    return saved;
+  };
+  const reject = (reason: string) => {
+    recoverToFix(state, reason, config.limits?.maxRecoveries);
+    persist();
+    return text(`${reason}\n${summary(state)}`);
+  };
+  const artifactError = (reason: string) => {
+    recordArtifactError(state, reason);
+    persist();
+    return text(`${reason}\n${summary(state)}`);
+  };
+  if (APPROVAL_ACTIONS.has(String(params.action)) && state.spec?.risk === "irreversible" && !currentApproval(state)) {
+    return text(`${staleApprovalNotice(state)}\n${summary(state)}`);
+  }
+
   if (params.action === "set_spec") {
     if (state.stage !== "TRIAGE" && state.stage !== "SPEC") {
       return text(`set_spec is only valid in TRIAGE or SPEC, current stage is ${state.stage}.`);
@@ -135,8 +196,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     }
     if (state.stage === "TRIAGE") advance(state, "SPEC", "Acceptance criteria recorded");
 
-    if (risk === "irreversible" && !hasHumanApproval(state)) {
-      writeState(cwd, state);
+    if (risk === "irreversible" && !currentApproval(state)) {
+      persist();
       return text(
         [
           summary(state),
@@ -148,7 +209,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     }
 
     advance(state, "RED_TEST", "Ready for a failing test");
-    writeState(cwd, state);
+    persist();
     return text(`${summary(state)}\n\nNow write a test that fails for the right reason, then call run_test.`);
   }
 
@@ -159,7 +220,6 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     const command = state.spec.testCommand;
     if (!command) return text("No testCommand recorded. Call set_spec first.");
 
-    const config = loadConfigFor(cwd);
     const timeoutMs = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
     const result = await runShell(command, cwd, timeoutMs);
     const log = saveLog(cwd, state.stage.toLowerCase(), command, result);
@@ -185,7 +245,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       const maxEnvFailures = Number(config.limits?.maxEnvFailures || 3);
       if (currentEnvFailures.length >= maxEnvFailures) {
         advance(state, "BLOCKED", `Max environment failures reached (${maxEnvFailures})`);
-        writeState(cwd, state);
+        persist();
         return text(
           [
             `${summary(state)}`,
@@ -197,7 +257,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
           ].join("\n"),
         );
       }
-      writeState(cwd, state);
+      persist();
       return text(
         [
           analysis.timedOut
@@ -232,13 +292,13 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       }
       state.evidence.redTest = evidence;
       advance(state, "FIX", "Failing test recorded");
-      writeState(cwd, state);
+      persist();
       return text(`${summary(state)}\n\nRed test recorded. Fix the source, then call run_test again.`);
     }
 
     state.evidence.greenTest = evidence;
     if (analysis.zeroTests) {
-      writeState(cwd, state);
+      persist();
       return text(
         [
           "The green run executed 0 tests. Rejected.",
@@ -257,7 +317,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       const maxAttempts = Number(config.limits?.maxFixAttempts || 3);
       if (attempts.length >= maxAttempts) {
         advance(state, "BLOCKED", `Max fix attempts reached (${maxAttempts})`);
-        writeState(cwd, state);
+        persist();
         return text(
           [
             `${summary(state)}`,
@@ -269,7 +329,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
           ].join("\n"),
         );
       }
-      writeState(cwd, state);
+      persist();
       return text(
         [
           `Test still failing (exit ${result.exitCode}), attempt ${attempts.length}/${maxAttempts}.`,
@@ -279,33 +339,26 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       );
     }
     advance(state, "VERIFY", "Green test recorded");
-    writeState(cwd, state);
+    persist();
     return text(`${summary(state)}\n\nGreen test recorded. Record verification evidence next.`);
   }
-
-  const reject = (reason: string) => {
-    recoverToFix(state, reason);
-    writeState(cwd, state);
-    return text(`${reason}\n${summary(state)}`);
-  };
 
   if (params.action === "record_verify") {
     if (state.stage !== "VERIFY") return text(`record_verify requires VERIFY, current stage is ${state.stage}.`);
     if (!state.evidence.greenTest || state.evidence.greenTest.status !== "passed") {
       return reject("No passing test evidence. Run run_test in FIX first.");
     }
-    const config = loadConfigFor(cwd);
-    const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
-    const tampering = testTampering(cwd, state.spec.baseSha, changed);
+    const { changed, tampering } = inspectDiff(state, cwd);
     if (tampering.length > 0) {
       state.evidence.testTampering = tampering;
       return reject("Rejected: the diff weakens or deletes tests.\n" + tampering.join("\n"));
     }
     state.evidence.changedFiles = changed;
     const uiFiles = changed.filter((file: string) => isUiPath(file));
-    if (!state.spec.ui && uiFiles.length > 0 && config.ego?.requireForUiChanges) {
-      state.spec.ui = true;
-      writeState(cwd, state);
+    if (!needsBrowser(state) && uiFiles.length > 0 && config.ego?.requireForUiChanges) {
+      // Escalation is evidence, not a spec edit: an irreversible approval stays valid.
+      state.evidence.uiEscalation = { files: uiFiles, at: now() };
+      persist();
       return text(
         [
           "UI files changed:",
@@ -315,44 +368,18 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
         ].join("\n"),
       );
     }
-    if (state.spec.ui && config.ego?.requireForUiChanges) {
+    if (needsBrowser(state) && config.ego?.requireForUiChanges) {
       return text("This is a UI change. Use record_browser with a screenshot instead.");
     }
 
-    let verifyResult = null;
-    if (state.spec.verifyCommand) {
-      const verifyTimeout = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
-      const result = await runShell(state.spec.verifyCommand, cwd, verifyTimeout);
-      const log = saveLog(cwd, "verify", state.spec.verifyCommand, result);
-      const analysis = analyzeTestOutput(state.spec.verifyCommand, result);
-      verifyResult = {
-        command: state.spec.verifyCommand,
-        exitCode: result.exitCode,
-        status: result.exitCode === 0 ? "passed" : "failed",
-        zeroTests: analysis.zeroTests,
-        commandError: analysis.commandError,
-        log,
-        at: now(),
-      };
-      if (result.exitCode !== 0 || analysis.zeroTests || analysis.commandError) {
-        state.evidence.commandVerify = verifyResult;
-        return reject(
-          [
-            analysis.zeroTests
-              ? "Verification command ran zero tests."
-              : analysis.commandError
-                ? "Verification command did not run (missing binary or shell error)."
-                : `Verification command failed (exit ${result.exitCode}).`,
-            `Log: ${log}`,
-            tail(result.stdout + result.stderr),
-          ].join("\n"),
-        );
-      }
+    const verify = await runVerificationCommand(state, cwd, config, "verify");
+    if (!verify.ok) {
+      state.evidence.commandVerify = verify.evidence;
+      return reject(verify.reason);
     }
-
-    state.evidence.commandVerify = verifyResult || { status: "passed", at: now(), command: state.spec.testCommand };
+    state.evidence.commandVerify = verify.evidence;
     advance(state, "REVIEW", "Verification recorded");
-    writeState(cwd, state);
+    persist();
     return text(`${summary(state)}\n\nVerification recorded. Get an independent review and save it to .factory/review.md.`);
   }
 
@@ -362,45 +389,18 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       return reject("No passing test evidence. Run run_test in FIX first.");
     }
     const verdict = validateBrowserEvidence({ url: params.url, screenshot: params.screenshot }, cwd);
-    if (!verdict.ok) return reject(verdict.reason);
+    if (!verdict.ok) return artifactError(verdict.reason);
 
-    const config = loadConfigFor(cwd);
-    const changed = changedFiles(cwd, state.spec.baseSha, state.spec.baselineDirty);
-    const tampering = testTampering(cwd, state.spec.baseSha, changed);
+    const { changed, tampering } = inspectDiff(state, cwd);
     if (tampering.length > 0) {
       state.evidence.testTampering = tampering;
       return reject("Rejected: the diff weakens or deletes tests.\n" + tampering.join("\n"));
     }
     state.evidence.changedFiles = changed;
 
-    if (state.spec.verifyCommand) {
-      const verifyTimeout = state.spec.timeoutMs || config.limits?.testTimeoutMs || 300000;
-      const verify = await runShell(state.spec.verifyCommand, cwd, verifyTimeout);
-      const verifyLog = saveLog(cwd, "verify-browser", state.spec.verifyCommand, verify);
-      const verifyAnalysis = analyzeTestOutput(state.spec.verifyCommand, verify);
-      state.evidence.commandVerify = {
-        command: state.spec.verifyCommand,
-        exitCode: verify.exitCode,
-        status: verify.exitCode === 0 ? "passed" : "failed",
-        zeroTests: verifyAnalysis.zeroTests,
-        commandError: verifyAnalysis.commandError,
-        log: verifyLog,
-        at: now(),
-      };
-      if (verify.exitCode !== 0 || verifyAnalysis.zeroTests || verifyAnalysis.commandError) {
-        return reject(
-          [
-            verifyAnalysis.zeroTests
-              ? "Verification command ran zero tests."
-              : verifyAnalysis.commandError
-                ? "Verification command did not run (missing binary or shell error)."
-                : `Verification command failed (exit ${verify.exitCode}).`,
-            `Log: ${verifyLog}`,
-            tail(verify.stdout + verify.stderr),
-          ].join("\n"),
-        );
-      }
-    }
+    const verify = await runVerificationCommand(state, cwd, config, "verify-browser");
+    state.evidence.commandVerify = verify.evidence;
+    if (!verify.ok) return reject(verify.reason);
 
     const gate = await jevGate(state, cwd, "browser", {
       browser: { url: params.url, screenshot: relativeToCwd(verdict.path, cwd), notes: params.notes || "" },
@@ -415,19 +415,17 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     };
     if (!gate.ok) return reject(gate.reason);
     advance(state, "REVIEW", "Browser evidence recorded");
-    writeState(cwd, state);
+    persist();
     return text(`${summary(state)}\n\nBrowser evidence recorded. Get an independent review.`);
   }
 
   if (params.action === "record_review") {
     if (state.stage !== "REVIEW") return text(`record_review requires REVIEW, current stage is ${state.stage}.`);
-    if (state.spec.risk === "irreversible" && !hasHumanApproval(state)) {
-      return text("Irreversible ticket has no recorded human approval. Run /factory approve first.");
-    }
     const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd) as any;
-    if (!verdict.ok) return reject(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
+    if (!verdict.ok) {
+      return artifactError(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
+    }
 
-    const config = loadConfigFor(cwd);
     const reviewText = readFileSync(verdict.path, "utf8").slice(0, 8000);
     if (state.spec.risk !== "contained") {
       const independent = await independentReview({
@@ -467,14 +465,14 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (!gate.ok) return reject(gate.reason);
     (state.evidence.review as any).followUps = createFollowUpTickets(cwd, (verdict as any).followUps || []);
     advance(state, "RETRO", "Review recorded");
-    writeState(cwd, state);
+    persist();
     return text(`${summary(state)}\n\nReview recorded. Write .factory/retro.md, then call record_retro.`);
   }
 
   if (params.action === "record_retro") {
     if (state.stage !== "RETRO") return text(`record_retro requires RETRO, current stage is ${state.stage}.`);
     const verdict = validateRetroArtifact(params.path || ".factory/retro.md", cwd) as any;
-    if (!verdict.ok) return text(`${verdict.reason}\nWrite the retro to .factory/retro.md first.`);
+    if (!verdict.ok) return artifactError(`${verdict.reason}\nWrite the retro to .factory/retro.md first.`);
     const constraint = String(params.constraint || "").trim();
     if (constraint.length > 160) return text("constraint must be 160 characters or fewer.");
     state.evidence.retro = {
@@ -488,7 +486,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       state.evidence.retro.constraintSaved = appendConstraint(cwd, constraint);
     }
     advance(state, "DONE", "Retro recorded");
-    writeState(cwd, state);
+    persist();
     return text(`${summary(state)}\n\nTicket complete.`);
   }
 

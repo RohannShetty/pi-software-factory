@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedFiles, currentHead, dirtyFiles, testTampering } from "../lib/git.js";
+import { changedFiles, currentHead, dirtyFiles, testTampering } from "../lib/git-helpers.js";
 
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -25,6 +25,11 @@ function repo() {
   git(cwd, ["commit", "-qm", "init"]);
   return cwd;
 }
+
+test("the library does not shadow the Windows git command", () => {
+  // cmd.exe searches the current directory and PATHEXT before Git on PATH.
+  assert.equal(existsSync(new URL("../lib/git.js", import.meta.url)), false);
+});
 
 test("changedFiles sees committed UI changes after the base commit", () => {
   const cwd = repo();
@@ -60,6 +65,28 @@ test("tracks the new path of a rename in dirtyFiles", () => {
     git(cwd, ["add", "-A"]);
     const dirty = dirtyFiles(cwd);
     assert.ok(dirty.includes("src/new-cart.js"), dirty.join(", "));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("tamper checks survive a changed-file list larger than the OS command line", () => {
+  const cwd = repo();
+  try {
+    const names = [];
+    for (let index = 0; index < 500; index += 1) {
+      const name = `case-${String(index).padStart(3, "0")}-${"x".repeat(70)}.test.js`;
+      names.push(name);
+      writeFileSync(join(cwd, "test", name), "test('ok', () => {});\n");
+    }
+    git(cwd, ["add", "-A"]);
+    git(cwd, ["commit", "-qm", "many tests"]);
+    const base = currentHead(cwd);
+    for (const name of names) rmSync(join(cwd, "test", name));
+    const changed = changedFiles(cwd, base);
+    assert.equal(changed.length, names.length);
+    const findings = testTampering(cwd, base, changed);
+    assert.equal(findings.filter((item) => item.startsWith("Test file deleted:")).length, names.length);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

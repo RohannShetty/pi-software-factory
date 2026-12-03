@@ -5,8 +5,14 @@ import { egoAvailable } from "../../lib/ego.js";
 import { docsStatus, initProject } from "../../lib/init.js";
 import { resolveJevConfig } from "../../lib/jev.js";
 import { packageInfo, vendoredInfo } from "../../lib/package.js";
-import { safeReadState } from "../../lib/state.js";
-import { runShell } from "../../lib/shell.js";
+import { safeReadState, summary } from "../../lib/state.js";
+import { runProgram } from "../../lib/shell.js";
+
+/** Keep the status line and widget in step with the persisted state. */
+export function syncUi(ctx: ExtensionContext, state: any) {
+  ctx.ui?.setStatus?.("factory", state ? `factory: ${state.stage}` : undefined);
+  ctx.ui?.setWidget?.("factory", state ? summary(state).split("\n") : []);
+}
 
 export function availableModelIds(ctx: ExtensionContext) {
   const registry = (ctx as any).modelRegistry;
@@ -241,7 +247,7 @@ export async function updateVendoredSkills(ctx: ExtensionContext, tail: string) 
     if (!ok) return;
   }
   const script = fileURLToPath(new URL("../../scripts/update-vendor.mjs", import.meta.url));
-  const result = await runShell(`node "${script}"${apply ? " --apply" : ""}`, ctx.cwd, 180000);
+  const result = await runProgram(process.execPath, apply ? [script, "--apply"] : [script], ctx.cwd, 180000);
   const output = `${result.stdout}${result.stderr}`.trim();
   ctx.ui.setWidget("factory-update", output.split("\n"));
   ctx.ui.notify(

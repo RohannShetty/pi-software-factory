@@ -10,14 +10,14 @@ import {
   createState,
   factoryDir,
   now,
+  recordApproval,
   resetState,
   safeReadState,
   summary,
   writeState,
 } from "../../lib/state.js";
 import { relativeToCwd } from "../../lib/gates.js";
-import { runShell } from "../../lib/shell.js";
-import { doctorLines, pickRoleLoop, settingsMenu, setupWizard, updateVendoredSkills } from "./ui.js";
+import { doctorLines, pickRoleLoop, settingsMenu, setupWizard, syncUi, updateVendoredSkills } from "./ui.js";
 
 function parseFactoryArgs(args: string) {
   const trimmed = String(args || "").trim();
@@ -114,6 +114,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
       return { action: "handled" as const };
     }
     ctx.ui.notify(`Resuming ${loaded.state.ticket.id} at ${loaded.state.stage}.`, "info");
+    syncUi(ctx, loaded.state);
     return { action: "transform" as const, text: buildKickoffPrompt(loaded.state, loadConfigFor(ctx.cwd)) };
   }
 
@@ -144,13 +145,14 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     state.spec.testCommand = "";
     state.spec.verifyCommand = "";
     state.spec.ui = false;
-    state.spec.risk = "contained";
+    // Risk is monotonic per ticket; set_spec still rejects any downgrade.
     state.evidence.redTest = null;
     state.evidence.greenTest = null;
     state.evidence.humanApprovals = [];
     advance(state, "SPEC", `Replanned after block (plan v${state.spec.planVersion})`);
-    writeState(ctx.cwd, state);
-    return { action: "transform" as const, text: buildKickoffPrompt(state, loadConfigFor(ctx.cwd)) };
+    const saved = writeState(ctx.cwd, state);
+    syncUi(ctx, saved);
+    return { action: "transform" as const, text: buildKickoffPrompt(saved, loadConfigFor(ctx.cwd)) };
   }
 
   if (sub === "approve") {
@@ -168,6 +170,10 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
       ctx.ui.notify(`Approval is recorded at SPEC; current stage is ${state.stage}.`, "warning");
       return { action: "handled" as const };
     }
+    if (!state.spec.acceptance?.length || !state.spec.testCommand || !state.spec.verifyCommand) {
+      ctx.ui.notify("Record the complete spec before requesting approval.", "warning");
+      return { action: "handled" as const };
+    }
     if (!ctx.hasUI) {
       ctx.ui.notify("Refusing to record human approval without an interactive confirmation.", "error");
       return { action: "handled" as const };
@@ -177,10 +183,11 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
       `${state.spec.acceptance.join("\n")}\n\nThis authorizes the agent to edit and verify the repo.`,
     );
     if (!ok) return { action: "handled" as const };
-    state.evidence.humanApprovals.push({ at: now(), by: "human", note: tail || "approved at SPEC" });
+    recordApproval(state, tail || "approved at SPEC");
     advance(state, "RED_TEST", "Human approved irreversible ticket");
-    writeState(ctx.cwd, state);
-    return { action: "transform" as const, text: buildKickoffPrompt(state, loadConfigFor(ctx.cwd)) };
+    const saved = writeState(ctx.cwd, state);
+    syncUi(ctx, saved);
+    return { action: "transform" as const, text: buildKickoffPrompt(saved, loadConfigFor(ctx.cwd)) };
   }
 
   if (sub === "status") {
@@ -191,6 +198,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     }
     const body = summary(loaded.state);
     ctx.ui.setWidget("factory", body.split("\n"));
+    ctx.ui.setStatus?.("factory", loaded.state ? `factory: ${loaded.state.stage}` : undefined);
     ctx.ui.notify(loaded.state ? `Factory: ${loaded.state.stage}` : "Factory: no active ticket", "info");
     return { action: "handled" as const };
   }

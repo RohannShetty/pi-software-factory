@@ -1,30 +1,129 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJiti } from 'jiti';
 import { createState, writeState, readState } from '../lib/state.js';
 
-const { executeFactoryState } = await createJiti(import.meta.url).import('../extensions/factory/state-tool.ts');
+const jiti = createJiti(import.meta.url);
+const { executeFactoryState } = await jiti.import('../extensions/factory/state-tool.ts');
+const { handleFactoryCommand } = await jiti.import('../extensions/factory/actions.ts');
 
-for (const [stage, action] of [['VERIFY', 'record_verify'], ['REVIEW', 'record_review']]) {
-  test(`${action} rejection returns to FIX three times then blocks`, async t => {
-    const cwd = mkdtempSync(join(tmpdir(), 'factory-reject-'));
-    t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    writeFileSync(join(cwd, 'failed.test.js'), 'throw Error("failed verification")');
-    let state = createState('exercise rejection');
-    state.spec.verifyCommand = 'node --test failed.test.js';
-    for (let n = 1; n <= 4; n++) {
-      state.stage = stage;
-      state.evidence.greenTest = { status: 'passed' };
-      writeState(cwd, state);
-      await executeFactoryState({ action }, { cwd });
-      state = readState(cwd);
-      assert.equal(state.stage, n < 4 ? 'FIX' : 'BLOCKED');
-      assert.equal(state.evidence.greenTest, null);
-      assert.equal(state.evidence.recoveryAttempts.length, n);
-      assert.ok(state.evidence.recoveryAttempts.at(-1).reason);
-    }
-  });
+function project(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'factory-reject-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  return cwd;
 }
+
+function contextFor(cwd) {
+  return { cwd, hasUI: false, isIdle: () => true, ui: { notify() {}, setStatus() {}, setWidget() {} } };
+}
+
+function failingProject(t) {
+  const cwd = project(t);
+  writeFileSync(join(cwd, 'failed.test.js'), 'throw Error("failed verification")');
+  return cwd;
+}
+
+test('a failing verification recovers to FIX then blocks without a synthetic FIX', async t => {
+  const cwd = failingProject(t);
+  let state = createState('exercise rejection');
+  state.spec.verifyCommand = 'node --test failed.test.js';
+  for (let n = 1; n <= 4; n++) {
+    state.stage = 'VERIFY';
+    state.evidence.greenTest = { status: 'passed' };
+    writeState(cwd, state);
+    await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+    state = readState(cwd);
+    assert.equal(state.stage, n < 4 ? 'FIX' : 'BLOCKED');
+    assert.equal(state.evidence.greenTest, null);
+    assert.equal(state.evidence.recoveryAttempts.length, n);
+    assert.ok(state.evidence.recoveryAttempts.at(-1).reason);
+  }
+  assert.equal(state.history.filter((entry) => entry.stage === 'FIX').length, 3);
+});
+
+test('maxRecoveries comes from project config', async t => {
+  const cwd = failingProject(t);
+  mkdirSync(join(cwd, '.factory'), { recursive: true });
+  writeFileSync(join(cwd, '.factory', 'config.json'), JSON.stringify({ limits: { maxRecoveries: 1 } }));
+  let state = createState('budget');
+  state.spec.verifyCommand = 'node --test failed.test.js';
+  for (let n = 1; n <= 2; n++) {
+    state.stage = 'VERIFY';
+    state.evidence.greenTest = { status: 'passed' };
+    writeState(cwd, state);
+    await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+    state = readState(cwd);
+    assert.equal(state.stage, n === 1 ? 'FIX' : 'BLOCKED');
+  }
+  assert.equal(state.evidence.recoveryAttempts.length, 2);
+});
+
+test('a malformed review artifact stays in REVIEW and keeps green evidence', async t => {
+  const cwd = project(t);
+  const state = createState('artifact review');
+  state.stage = 'REVIEW';
+  state.evidence.greenTest = { status: 'passed' };
+  writeState(cwd, state);
+  const reply = await executeFactoryState({ action: 'record_review', path: '.factory/review.md' }, contextFor(cwd));
+  const after = readState(cwd);
+  assert.equal(after.stage, 'REVIEW');
+  assert.equal(after.evidence.greenTest.status, 'passed');
+  assert.equal(after.evidence.recoveryAttempts, undefined);
+  assert.equal(after.evidence.artifactErrors.length, 1);
+  assert.match(reply.content[0].text, /Review/);
+});
+
+test('missing browser evidence stays in VERIFY and keeps green evidence', async t => {
+  const cwd = project(t);
+  const state = createState('artifact browser');
+  state.stage = 'VERIFY';
+  state.evidence.greenTest = { status: 'passed' };
+  writeState(cwd, state);
+  const reply = await executeFactoryState(
+    { action: 'record_browser', url: 'http://localhost:3000', screenshot: 'missing.png' },
+    contextFor(cwd),
+  );
+  const after = readState(cwd);
+  assert.equal(after.stage, 'VERIFY');
+  assert.equal(after.evidence.greenTest.status, 'passed');
+  assert.equal(after.evidence.artifactErrors.length, 1);
+  assert.match(reply.content[0].text, /Screenshot not found/);
+});
+
+test('replan preserves risk, clears approvals, and keeps attempt history', async t => {
+  const cwd = project(t);
+  const state = createState('replan risk');
+  state.stage = 'BLOCKED';
+  state.spec.risk = 'irreversible';
+  state.spec.acceptance = ['migrate the table'];
+  state.spec.planVersion = 1;
+  state.evidence.humanApprovals = [{ at: 'then', by: 'human', note: 'v1', planVersion: 1, specDigest: 'old' }];
+  state.evidence.recoveryAttempts = [{ plan: 1, stage: 'VERIFY', at: 'then', reason: 'verification failed' }];
+  state.history.push({ stage: 'BLOCKED', at: 'then', note: 'blocked' });
+  writeState(cwd, state);
+  await handleFactoryCommand('/factory replan', contextFor(cwd));
+  const next = readState(cwd);
+  assert.equal(next.stage, 'SPEC');
+  assert.equal(next.spec.risk, 'irreversible');
+  assert.equal(next.spec.planVersion, 2);
+  assert.equal(next.evidence.humanApprovals.length, 0);
+  assert.equal(next.evidence.recoveryAttempts.length, 1);
+});
+
+test('an approval from an older plan does not unlock verification', async t => {
+  const cwd = project(t);
+  const state = createState('stale approval');
+  state.stage = 'VERIFY';
+  state.spec.risk = 'irreversible';
+  state.spec.planVersion = 2;
+  state.spec.testCommand = 'node --test failed.test.js';
+  state.evidence.greenTest = { status: 'passed' };
+  state.evidence.humanApprovals = [{ at: 'then', by: 'human', note: 'v1', planVersion: 1, specDigest: 'old' }];
+  writeState(cwd, state);
+  const reply = await executeFactoryState({ action: 'record_verify' }, contextFor(cwd));
+  assert.equal(readState(cwd).stage, 'VERIFY');
+  assert.match(reply.content[0].text, /approval/i);
+});
