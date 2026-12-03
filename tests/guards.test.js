@@ -3,16 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { createJiti } from 'jiti';
 import { checkEditAllowed } from '../lib/gates.js';
 import { createState, readState, writeState } from '../lib/state.js';
 
-const host = join(homedir(), '.pi/agent/install/releases/1.7.0/node_modules');
-const { createJiti } = await import(pathToFileURL(join(host, 'jiti/lib/jiti.mjs')).href);
-const jiti = createJiti(import.meta.url, { alias: {
-  '@earendil-works/pi-coding-agent': join(host, '@earendil-works/pi-coding-agent/dist/index.js'),
-  typebox: join(host, 'typebox/build/index.mjs'),
-} });
+const jiti = createJiti(import.meta.url);
 const { default: register } = await jiti.import('../extensions/factory/index.ts');
 const hooks = {}; let tool; let command;
 register({ registerTool(t) { tool = t; }, registerCommand(_, c) { command = c; }, on(name, fn) { hooks[name] = fn; } });

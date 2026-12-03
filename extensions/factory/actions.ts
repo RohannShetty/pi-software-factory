@@ -25,7 +25,7 @@ function parseFactoryArgs(args: string) {
   return { sub, rest, tail: rest.join(" ") };
 }
 
-async function startTicket(args: string, ctx: ExtensionContext) {
+async function startTicket(args: string, ctx: ExtensionContext): Promise<{ ok: true; text: string } | { ok: false }> {
   const cwd = ctx.cwd;
   const loaded = safeReadState(cwd);
   if (loaded.error) {

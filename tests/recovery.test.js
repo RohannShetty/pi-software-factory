@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { createJiti } from 'jiti';
 import { createState, writeState, readState } from '../lib/state.js';
 
-const host = join(process.env.USERPROFILE || process.env.HOME, '.pi/agent/install/releases/1.7.0/node_modules');
-const { createJiti } = await import(pathToFileURL(join(host, 'jiti/lib/jiti.mjs')).href);
 const { executeFactoryState } = await createJiti(import.meta.url).import('../extensions/factory/state-tool.ts');
 
 for (const [stage, action] of [['VERIFY', 'record_verify'], ['REVIEW', 'record_review']]) {

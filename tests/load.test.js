@@ -1,38 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { createJiti } from "jiti";
 import { readState } from "../lib/state.js";
 
-const hostRoot = join(
-  process.env.USERPROFILE || process.env.HOME,
-  ".pi",
-  "agent",
-  "install",
-  "releases",
-  "1.7.0",
-  "node_modules",
-);
+const mod = await createJiti(import.meta.url).import("../extensions/factory/index.ts");
 
-const hasHost = existsSync(join(hostRoot, "jiti", "lib", "jiti.mjs"));
-const createJiti = hasHost
-  ? (await import(pathToFileURL(join(hostRoot, "jiti", "lib", "jiti.mjs")).href)).createJiti
-  : null;
-const hostTest = hasHost ? test : test.skip;
+function seedCart(cwd) {
+  mkdirSync(join(cwd, "src"));
+  mkdirSync(join(cwd, "test"));
+  writeFileSync(join(cwd, "package.json"), '{"type":"module","scripts":{"test":"node --test test/cart.test.js"}}\n');
+  writeFileSync(join(cwd, "src", "cart.js"), `
+export function lineTotal(item) {
+  return item.price;
+}
 
-hostTest("extension registers tool and hooks", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
+export function cartTotal(items) {
+  return items.reduce((sum, item) => sum + lineTotal(item), 0);
+}
+`);
+  writeFileSync(join(cwd, "test", "cart.test.js"), `
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cartTotal, lineTotal } from "../src/cart.js";
 
-  const extensionPath = join(process.cwd(), "extensions", "factory", "index.ts");
-  const mod = await jiti.import(pathToFileURL(extensionPath).href);
+test("line total multiplies price by quantity", () => {
+  assert.equal(lineTotal({ price: 2, quantity: 3 }), 6);
+});
+test("cart sums the line totals", () => {
+  assert.equal(cartTotal([{ price: 2, quantity: 3 }, { price: 4, quantity: 1 }]), 10);
+});
+`);
+}
+
+test("extension registers tool and hooks", async () => {
 
   const tools = {};
   const hooks = {};
@@ -60,17 +63,7 @@ hostTest("extension registers tool and hooks", async () => {
   assert.match(tools.factory_state.description, /software-factory/i);
 });
 
-hostTest("command handler sends the kickoff through sendUserMessage", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
-  const mod = await jiti.import(
-    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
-  );
+test("command handler sends the kickoff through sendUserMessage", async () => {
 
   const commands = {};
   const sent = [];
@@ -108,17 +101,7 @@ hostTest("command handler sends the kickoff through sendUserMessage", async () =
   }
 });
 
-hostTest("doctor and settings commands resolve", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
-  const mod = await jiti.import(
-    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
-  );
+test("doctor and settings commands resolve", async () => {
 
   const commands = {};
   const widgets = {};
@@ -175,17 +158,7 @@ hostTest("doctor and settings commands resolve", async () => {
   }
 });
 
-hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
-  const mod = await jiti.import(
-    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
-  );
+test("runs the full loop on the sandbox bug without an LLM", async () => {
 
   const tools = {};
   const pi = {
@@ -199,15 +172,7 @@ hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
   mod.default(pi);
 
   const cwd = mkdtempSync(join(tmpdir(), "factory-e2e-"));
-  const sandbox = join(process.cwd(), "..", "factory-sandbox");
-  cpSync(sandbox, cwd, { recursive: true });
-  rmSync(join(cwd, ".factory"), { recursive: true, force: true });
-  const seededCart = join(cwd, "src", "cart.js");
-  const seeded = readFileSync(seededCart, "utf8").replace(
-    "return item.price * item.quantity;",
-    "return item.price;",
-  );
-  writeFileSync(seededCart, seeded);
+  seedCart(cwd);
   process.env.FACTORY_JEV_DISABLED = "1";
 
   const ctx = { cwd };
@@ -293,17 +258,7 @@ hostTest("runs the full loop on the sandbox bug without an LLM", async () => {
   }
 });
 
-hostTest("blocks after max fix attempts and replan preserves the attempt log", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
-  const mod = await jiti.import(
-    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
-  );
+test("blocks after max fix attempts and replan preserves the attempt log", async () => {
 
   const commands = {};
   const tools = {};
@@ -320,16 +275,7 @@ hostTest("blocks after max fix attempts and replan preserves the attempt log", a
   mod.default(pi);
 
   const cwd = mkdtempSync(join(tmpdir(), "factory-blocked-"));
-  cpSync(join(process.cwd(), "..", "factory-sandbox"), cwd, { recursive: true });
-  rmSync(join(cwd, ".factory"), { recursive: true, force: true });
-  const cartPath = join(cwd, "src", "cart.js");
-  writeFileSync(
-    cartPath,
-    readFileSync(cartPath, "utf8").replace(
-      "return item.price * item.quantity;",
-      "return item.price;",
-    ),
-  );
+  seedCart(cwd);
   process.env.FACTORY_JEV_DISABLED = "1";
   const ctx = { cwd, hasUI: false, isIdle: () => true, ui: { notify: () => {}, setStatus: () => {}, setWidget: () => {}, confirm: async () => true, input: async () => "" } };
   const invoke = (params) => tools.factory_state.execute("test", params, null, null, ctx);
@@ -373,17 +319,7 @@ hostTest("blocks after max fix attempts and replan preserves the attempt log", a
   }
 });
 
-hostTest("irreversible tickets need an interactive human approval", async () => {
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    alias: {
-      "@earendil-works/pi-coding-agent": join(hostRoot, "@earendil-works/pi-coding-agent", "dist", "index.js"),
-      typebox: join(hostRoot, "typebox", "build", "index.mjs"),
-    },
-  });
-  const mod = await jiti.import(
-    pathToFileURL(join(process.cwd(), "extensions", "factory", "index.ts")).href,
-  );
+test("irreversible tickets need an interactive human approval", async () => {
   const commands = {};
   const tools = {};
   const sent = [];
