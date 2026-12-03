@@ -269,27 +269,25 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       );
     }
 
+    const falseRed = state.stage === "RED_TEST" && result.exitCode === 0;
+    if (analysis.zeroTests || falseRed) {
+      const plan = evidence.planVersion;
+      const attempts = (state.evidence.invalidRuns ??= []);
+      const reason = analysis.zeroTests ? "The test command ran zero tests." : "The test passed, so it is not a red test.";
+      attempts.push({ ...evidence, plan, stage: state.stage, reason });
+      const used = attempts.filter((item: { plan: number }) => item.plan === plan).length;
+      const configuredLimit = Number(config.limits?.maxInvalidRuns);
+      const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 3;
+      if (used >= limit) advance(state, "BLOCKED", `Invalid-run budget exhausted (${used}/${limit}): ${reason}`);
+      persist();
+      return text([
+        reason,
+        `Invalid run ${used}/${limit} on plan v${plan}. Stage: ${state.stage}.`,
+        `Log: ${log}`,
+      ].join("\n"));
+    }
+
     if (state.stage === "RED_TEST") {
-      if (analysis.zeroTests) {
-        return text(
-          [
-            "The test command ran zero tests. That is not a red test.",
-            "Add a test that exercises the bug, then run_test again.",
-            `Log: ${log}`,
-            tail(result.stdout + result.stderr),
-          ].join("\n"),
-        );
-      }
-      if (result.exitCode === 0) {
-        return text(
-          [
-            "The test passed, so it is not a red test.",
-            "Make the test reproduce the bug and fail for the right reason.",
-            `Log: ${log}`,
-            tail(result.stdout + result.stderr),
-          ].join("\n"),
-        );
-      }
       state.evidence.redTest = evidence;
       advance(state, "FIX", "Failing test recorded");
       persist();
@@ -297,16 +295,6 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     }
 
     state.evidence.greenTest = evidence;
-    if (analysis.zeroTests) {
-      persist();
-      return text(
-        [
-          "The green run executed 0 tests. Rejected.",
-          "Make the test command run at least one test before claiming green.",
-          `Log: ${log}`,
-        ].join("\n"),
-      );
-    }
     if (result.exitCode !== 0) {
       const planVersion = Number(state.spec.planVersion || 1);
       const allAttempts = Array.isArray(state.evidence.fixAttempts) ? state.evidence.fixAttempts : [];
@@ -422,6 +410,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
   if (params.action === "record_review") {
     if (state.stage !== "REVIEW") return text(`record_review requires REVIEW, current stage is ${state.stage}.`);
     const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd) as any;
+    if (verdict.verdict === "FAIL") return reject(verdict.reason);
     if (!verdict.ok) {
       return artifactError(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
     }

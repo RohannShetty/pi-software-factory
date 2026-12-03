@@ -7,6 +7,7 @@ import { createState } from "../lib/state.js";
 import {
   checkEditAllowed,
   isTestPath,
+  isUiPath,
   validateArtifact,
   validateBrowserEvidence,
   validateRetroArtifact,
@@ -142,6 +143,54 @@ test("detects zero-test and command-error runs", () => {
   assert.equal(analyzeTestOutput("cargo test", { exitCode: 0, stdout: "running 0 tests", stderr: "" }).zeroTests, true);
   assert.equal(analyzeTestOutput("npm test", { exitCode: 127, stdout: "", stderr: "command not found" }).commandError, true);
   assert.equal(analyzeTestOutput("npm test", { exitCode: 1, stdout: "1 failed", stderr: "" }).zeroTests, false);
+});
+
+test("recognizes zero runs and all-skipped reporter summaries", () => {
+  const cases = [
+    ["node --test", "ℹ tests 0\nℹ pass 0\nℹ fail 0\nℹ skipped 0"],
+    ["node --test", "ℹ tests 3\nℹ pass 0\nℹ fail 0\nℹ skipped 2\nℹ todo 1"],
+    ["node --test", "# tests 2\n# pass 0\n# fail 0\n# skipped 2"],
+    ["tap", "TAP version 13\n1..2\nok 1 - first # SKIP missing prerequisite\nok 2 - second # SKIP"],
+    ["jest", "Tests:       3 skipped, 3 total"],
+    ["vitest run", "      Tests  3 skipped (3)"],
+    ["mocha", "  0 passing (2ms)\n  1 pending"],
+    ["rspec", "2 examples, 0 failures, 2 pending"],
+    ["pytest", "================ 2 skipped, 1 deselected in 0.01s ================"],
+    ["go test", "ok  example.com/project  0.003s [no tests to run]"],
+    ["cargo test", "running 2 tests\ntest result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out"],
+    ["deno test", "ok | 0 passed | 0 failed | 2 ignored (9ms)"],
+  ];
+  for (const [command, stdout] of cases) {
+    assert.equal(analyzeTestOutput(command, { exitCode: 0, stdout }).zeroTests, true, command);
+  }
+});
+
+test("does not treat real failures or mixed suites as zero tests", () => {
+  for (const [command, stdout] of [
+    ["node --test", "ℹ tests 2\nℹ pass 0\nℹ fail 1\nℹ skipped 1"],
+    ["mocha", "  0 passing (2ms)\n  1 failing"],
+    ["pytest", "==== 1 failed, 2 skipped in 0.01s ===="],
+    ["go test ./...", "? example.com/empty [no test files]\nok example.com/actual 0.005s"],
+    ["go test -cover ./...", "? example.com/empty [no test files]\nok example.com/actual 0.005s coverage: 78.0% of statements"],
+    ["tap", "TAP version 13\n1..2\nok 1 - first # SKIP\nnot ok 2 - real failure"],
+    ["cargo test", "running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored\nrunning 1 test\ntest result: ok. 1 passed; 0 failed; 0 ignored"],
+  ]) {
+    assert.equal(analyzeTestOutput(command, { exitCode: 1, stdout }).zeroTests, false, command);
+  }
+});
+
+test("rejects commands that mask failure, only evaluate, or only list", () => {
+  for (const command of ["npm test || ls", "npm test; ls", "npm test | tee log", "node -p 0", "node --print 0", "py -c pass", "sh -c true", "cargo test -- --list", "go test -list .", "pytest --co", "pytest --collect", "deno eval 1", "bun -e 1", "ruby -e 1", "perl -e 1", "powershell -Command true"]) {
+    assert.equal(validateTestCommand(command).ok, false, command);
+  }
+  assert.equal(validateTestCommand("npm run prepare && npm test").ok, true);
+  assert.equal(validateTestCommand("npm test 2>&1").ok, true);
+});
+
+test("detects frontend and web source paths as a UI change", () => {
+  assert.equal(isUiPath("frontend/cart.js"), true);
+  assert.equal(isUiPath("packages/web/cart.js"), true);
+  assert.equal(isUiPath("packages/webhook/cart.js"), false);
 });
 
 test("requires a structured review and retro", () => {
