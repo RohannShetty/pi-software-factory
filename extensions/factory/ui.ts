@@ -15,10 +15,9 @@ export function syncUi(ctx: ExtensionContext, state: any) {
 }
 
 export function availableModelIds(ctx: ExtensionContext) {
-  const registry = (ctx as any).modelRegistry;
-  const models = registry?.getAvailable?.() || [];
+  const models = ctx.modelRegistry?.getAvailable?.() || [];
   return models
-    .map((model: any) => `${model.provider}/${model.id}`)
+    .map((model) => `${model.provider}/${model.id}`)
     .filter(Boolean)
     .sort();
 }

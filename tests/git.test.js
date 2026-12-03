@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedFiles, currentHead, dirtyFiles, testTampering } from "../lib/git-helpers.js";
+import { changedFiles, currentHead, diffExcerpt, dirtyFiles, reviewFingerprint, testTampering } from "../lib/git-helpers.js";
 
 function git(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -29,6 +29,32 @@ function repo() {
 test("the library does not shadow the Windows git command", () => {
   // cmd.exe searches the current directory and PATHEXT before Git on PATH.
   assert.equal(existsSync(new URL("../lib/git.js", import.meta.url)), false);
+});
+
+test("untracked content enters the review brief and changes its fingerprint", (t) => {
+  const cwd = repo();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const base = currentHead(cwd);
+  const file = join(cwd, "src", "new.js");
+  writeFileSync(file, "export const fresh = true;\n" + "x".repeat(5000));
+  const brief = diffExcerpt(cwd, base, 1024, true);
+  assert.match(brief, /Untracked: "src\/new\.js"/);
+  assert.match(brief, /export const fresh/);
+  assert.ok(brief.length <= 1024);
+  const first = reviewFingerprint(cwd, base);
+  writeFileSync(file, "export const fresh = false;\n" + "x".repeat(5000));
+  assert.notEqual(first, reviewFingerprint(cwd, base));
+});
+
+test("untracked credential files are named but their contents are not sent", (t) => {
+  const cwd = repo();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  for (const name of [".env.local", "credentials.json", "private-key.pem", "src/secrets.js"]) {
+    writeFileSync(join(cwd, name), "synthetic-marker-not-for-the-brief");
+  }
+  const brief = diffExcerpt(cwd, currentHead(cwd), 6000, true);
+  assert.match(brief, /Untracked: "credentials\.json"/);
+  assert.doesNotMatch(brief, /synthetic-marker-not-for-the-brief/);
 });
 
 test("changedFiles sees committed UI changes after the base commit", () => {
