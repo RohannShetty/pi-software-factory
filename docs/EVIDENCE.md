@@ -305,3 +305,18 @@ this pre-release candidate.
   `pi list` showed one package, `git rev-parse HEAD` in the installed checkout
   returned the peeled tag commit, and Pi RPC `get_commands` returned one `factory`
   command. This proves the Git-tag install, not a tarball install.
+
+## 16. v0.5.3 release candidate
+
+- Candidate commit: `dac51ab4b23a9422c3a3f029f3b3d755447f2c0c`.
+- Version: `0.5.3`; package/lock/README/RELEASING/CHANGELOG/issue template agree.
+- Local: `npm test` 113/113 pass, 0 skipped; `npm run typecheck` clean.
+- Hosted CI run `47558642097` passed on Node 22, 24, and 26 for the candidate
+  commit.
+- Security/correctness: Pi path aliases, parent-directory grep, custom secret
+  direct/parent/relative shell paths, tracked-diff redaction, artifact freshness,
+  safe state read, and downstream evidence clearing have regression coverage.
+- UI: compact widget renders at widths 0/24/32/40/60/80/100; status/detail
+  messages are filtered from model context; doctor/init/setup/update/settings no
+  longer stack clipped widgets.
+- The v0.5.2 tag remains unchanged. No v0.5.3 tag or npm publish exists yet.
