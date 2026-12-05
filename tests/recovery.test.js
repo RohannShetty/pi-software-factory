@@ -8,6 +8,8 @@ import { createJiti } from 'jiti';
 import { currentHead } from '../lib/git-helpers.js';
 import { createState, writeState, readState } from '../lib/state.js';
 
+process.env.FACTORY_SECRET_FILE = join(mkdtempSync(join(tmpdir(), 'factory-test-secret-')), 'secret');
+
 const jiti = createJiti(import.meta.url);
 const { executeFactoryState } = await jiti.import('../extensions/factory/state-tool.ts');
 const { handleFactoryCommand } = await jiti.import('../extensions/factory/actions.ts');

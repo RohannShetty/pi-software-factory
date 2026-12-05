@@ -67,6 +67,20 @@ test("untracked credential files are named but their contents are not sent", (t)
   assert.doesNotMatch(brief, /synthetic-marker-not-for-the-brief/);
 });
 
+test("tracked sensitive diffs are redacted from the review brief", (t) => {
+  const cwd = repo();
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, ".env.local"), "TRACKED_OLD_VALUE=1\n");
+  git(cwd, ["add", ".env.local"]);
+  git(cwd, ["commit", "-qm", "tracked env"]);
+  const base = currentHead(cwd);
+  writeFileSync(join(cwd, ".env.local"), "TRACKED_NEW_SECRET_MARKER=2\n");
+  const brief = diffExcerpt(cwd, base, 6000, true);
+  assert.doesNotMatch(brief, /TRACKED_NEW_SECRET_MARKER/);
+  assert.doesNotMatch(brief, /TRACKED_OLD_VALUE/);
+  assert.doesNotMatch(brief, /\.env\.local/);
+});
+
 test("changedFiles sees committed UI changes after the base commit", () => {
   const cwd = repo();
   try {

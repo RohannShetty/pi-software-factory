@@ -4,11 +4,11 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfigFor } from "../../lib/config.js";
 import { activeConstraints, normalizeConstraint } from "../../lib/constraints.js";
 import { recordTerminalMetrics } from "../../lib/metrics.js";
-import { analyzeTestOutput, isUiPath, relativeToCwd, validateBrowserEvidence, validateRetroArtifact, validateReviewArtifact, validateTestCommand } from "../../lib/gates.js";
+import { analyzeTestOutput, artifactFreshnessError, isUiPath, relativeToCwd, validateBrowserEvidence, validateRetroArtifact, validateReviewArtifact, validateTestCommand } from "../../lib/gates.js";
 import { changedFiles, currentHead, diffExcerpt, diffStat, dirtyFiles, fileFingerprints, reviewFingerprint, testTampering } from "../../lib/git-helpers.js";
 import { jevGate } from "../../lib/jev-gates.js";
 import { independentReview, reviewerModel } from "../../lib/review.js";
-import { advance, createState, currentApproval, needsBrowser, now, readState, recordArtifactError, recoverToFix, summary, writeState } from "../../lib/state.js";
+import { advance, archiveArtifacts, createState, currentApproval, needsBrowser, now, recordArtifactError, recoverToFix, safeReadState, summary, writeState } from "../../lib/state.js";
 import { runShell, saveLog, tail, text } from "../../lib/shell.js";
 import { createFollowUpTickets } from "./actions.js";
 import { availableModelIds, syncUi } from "./ui.js";
@@ -106,7 +106,10 @@ function reviewPrompt(state: any, cwd: string) {
 
 export async function executeFactoryState(params: any, ctx: ExtensionContext) {
   const cwd = ctx.cwd;
-  let state = readState(cwd);
+  const loaded = safeReadState(cwd);
+  if (loaded.error) return text(`Factory state is unreadable: ${loaded.error}
+Run /factory reset.`);
+  let state = loaded.state;
 
   if (params.action === "status") return text(summary(state));
   if (state?.tampered) return text("Factory state failed its integrity check. Run /factory reset, then start again.");
@@ -116,6 +119,7 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
       return text(`A ticket is already active at ${state.stage}. Reset it first.`);
     }
     if (!params.title) return text("start requires title.");
+    archiveArtifacts(cwd);
     state = writeState(cwd, createState(params.title, params.description || ""));
     syncUi(ctx, state);
     return text(summary(state));
@@ -425,6 +429,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (!verdict.ok) {
       return artifactError(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
     }
+    const freshness = artifactFreshnessError(verdict.path, state, "REVIEW", cwd);
+    if (freshness) return artifactError(freshness);
 
     const stale = verifiedDiffProblem(state, cwd, state.evidence.verifyFingerprint);
     if (stale) return reject(stale);
@@ -491,6 +497,8 @@ export async function executeFactoryState(params: any, ctx: ExtensionContext) {
     if (state.stage !== "RETRO") return text(`record_retro requires RETRO, current stage is ${state.stage}.`);
     const verdict = validateRetroArtifact(params.path || ".factory/retro.md", cwd) as any;
     if (!verdict.ok) return artifactError(`${verdict.reason}\nWrite the retro to .factory/retro.md first.`);
+    const freshness = artifactFreshnessError(verdict.path, state, "RETRO", cwd);
+    if (freshness) return artifactError(freshness);
     let proposedConstraint: string;
     try {
       proposedConstraint = normalizeConstraint(params.constraint);

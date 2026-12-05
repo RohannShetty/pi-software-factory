@@ -8,6 +8,8 @@ import { addConstraint, normalizeConstraint } from "../../lib/constraints.js";
 import { buildInitPrompt, buildKickoffPrompt, buildVerifyKickoff } from "../../lib/prompt.js";
 import {
   advance,
+  archiveArtifacts,
+  clearDownstreamEvidence,
   createState,
   factoryDir,
   now,
@@ -64,6 +66,7 @@ async function startTicket(args: string, ctx: ExtensionContext): Promise<{ ok: t
   }
 
   state = createState(title);
+  archiveArtifacts(cwd);
   state = writeState(cwd, state);
   ctx.ui.setStatus("factory", `factory: ${state.stage}`);
   ctx.ui.notify(`Started ${state.ticket.id}: ${state.ticket.title}`, "info");
@@ -149,9 +152,10 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     // Risk is monotonic per ticket; set_spec still rejects any downgrade.
     state.evidence.redTest = null;
     state.evidence.greenTest = null;
-    state.evidence.verifyFingerprint = null;
     state.evidence.uiEscalation = null;
     state.evidence.humanApprovals = [];
+    clearDownstreamEvidence(state);
+    archiveArtifacts(ctx.cwd);
     advance(state, "SPEC", `Replanned after block (plan v${state.spec.planVersion})`);
     const saved = writeState(ctx.cwd, state);
     syncUi(ctx, saved);

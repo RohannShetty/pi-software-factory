@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createState } from "../lib/state.js";
 import {
+  artifactFreshnessError,
   checkEditAllowed,
   isTestPath,
   isUiPath,
@@ -239,6 +240,23 @@ test("requires a structured review and retro", () => {
 
     writeFileSync(join(cwd, ".factory", "retro.md"), "fixed it\n");
     assert.equal(validateRetroArtifact(".factory/retro.md", cwd).ok, false);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("artifacts must be newer than the current stage entry", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "factory-artifact-fresh-"));
+  try {
+    const file = join(cwd, "review.md");
+    writeFileSync(file, "review text");
+    const future = new Date(Date.now() + 60_000).toISOString();
+    const stale = { history: [{ stage: "REVIEW", at: future }] };
+    assert.match(artifactFreshnessError(file, stale, "REVIEW", cwd), /predates/);
+
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const fresh = { history: [{ stage: "REVIEW", at: past }] };
+    assert.equal(artifactFreshnessError(file, fresh, "REVIEW", cwd), null);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

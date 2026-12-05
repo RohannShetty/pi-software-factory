@@ -117,12 +117,25 @@ export default function factoryExtension(pi: ExtensionAPI) {
       return;
     }
     if (isToolCallEventType("read", event)) {
-      const readPath = (event.input as any)?.path;
+      const input = event.input as any;
+      const readPath = input?.path ?? input?.file_path ?? input?.filePath;
       if (readPath && isProtectedPath(readPath, ctx.cwd)) {
         return {
           block: true,
           reason:
             "Factory gate: state/config and the HMAC secret are harness-owned. Read them through /factory status instead.",
+        };
+      }
+      return;
+    }
+    if ((event as any).toolName === "grep") {
+      const input = event.input as any;
+      const grepPath = input?.path ?? input?.file_path ?? input?.filePath;
+      if (typeof grepPath === "string" && isProtectedPath(grepPath, ctx.cwd)) {
+        return {
+          block: true,
+          reason:
+            "Factory gate: do not grep harness state, config, or the HMAC secret.",
         };
       }
       return;

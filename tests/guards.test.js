@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createJiti } from 'jiti';
-import { checkEditAllowed } from '../lib/gates.js';
+import { checkEditAllowed, isProtectedPath, normalizeToolPath, shellTouchesProtected } from '../lib/gates.js';
 import { createState, readState, statePath, writeState } from '../lib/state.js';
 
 // A custom signing-secret location must be protected, not only the default one.
@@ -115,6 +116,45 @@ test('the resolved FACTORY_SECRET_FILE is denied in edit and both shell hooks', 
       const verdict = await hooks.tool_call({ toolName, input: { command: `Get-Content ${spelling}` } }, ctx);
       assert.equal(verdict?.block, true, `${toolName} ${spelling}`);
     }
+  }
+});
+
+test('Pi-style path spellings cannot bypass protected paths', async t => {
+  const ctx = fixture(t);
+  const secret = join(homedir(), '.pi', 'agent', 'factory', 'secret');
+  const spellings = [
+    secret,
+    '@' + join(ctx.cwd, '.factory', 'state.json'),
+    '~/.pi/agent/factory/secret',
+    pathToFileURL(secret).href,
+    ...(process.platform === 'win32' ? [`/${secret.replace(/^([A-Za-z]):/, '$1').replace(/\\/g, '/')}`] : []),
+  ];
+  for (const spelling of spellings) {
+    assert.equal(isProtectedPath(spelling, ctx.cwd), true, `protected ${spelling}`);
+    assert.equal(checkEditAllowed({ stage: 'FIX' }, spelling, ctx.cwd).allow, false, `edit ${spelling}`);
+    const read = await hooks.tool_call({ toolName: 'read', input: { file_path: spelling } }, ctx);
+    assert.equal(read?.block, true, `read ${spelling}`);
+    const grep = await hooks.tool_call({ toolName: 'grep', input: { path: spelling } }, ctx);
+    assert.equal(grep?.block, true, `grep ${spelling}`);
+  }
+  assert.equal(normalizeToolPath('@.factory/state.json', ctx.cwd), join(ctx.cwd, '.factory', 'state.json'));
+});
+
+test('shell spellings with dot segments and globs are blocked', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'factory-shell-'));
+  try {
+    for (const command of [
+      'cat .factory/./state.json',
+      'cat .factory/state*.json',
+      'cat ~/.pi/agent/factory/secret',
+      'cat @.factory/state.json',
+      `cat ${pathToFileURL(join(cwd, '.factory', 'config.json')).href}`,
+    ]) {
+      assert.equal(shellTouchesProtected(command, cwd), true, command);
+    }
+    assert.equal(shellTouchesProtected('cat .factory/review.md', cwd), false);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
   }
 });
 

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+
+process.env.FACTORY_SECRET_FILE = join(mkdtempSync(join(tmpdir(), "factory-test-secret-")), "secret");
 import { join } from "node:path";
 import { createJiti } from "jiti";
 import { buildContextMessage, buildKickoffPrompt } from "../lib/prompt.js";

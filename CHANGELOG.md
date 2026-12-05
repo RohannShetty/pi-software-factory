@@ -2,10 +2,12 @@
 
 ## [Unreleased]
 
-- Replace the 20-line factory widget with a compact three-line status card:
-  ticket/stage/risk, the stage pipeline, the next action, and evidence chips at
-  VERIFY/REVIEW/RETRO/DONE. Full detail remains under `/factory status`.
-- TUI uses a themed Pi component; RPC keeps a plain-text fallback.
+- Security/correctness hardening: Pi-compatible path normalization (`@`, `~/`,
+  `file://`, `/c/`, `PI_CODING_AGENT_DIR`), normalized shell guards, tracked-diff
+  redaction, stale review/retro rejection, safe state reads, and downstream
+  evidence clearing on recovery/replan.
+- Widget follow-up: compact pipeline, reachable integrity state, transcript
+  detail for `/factory status`, and tested width/ANSI handling.
 
 ## [0.5.2] - 2026-12-03
 
