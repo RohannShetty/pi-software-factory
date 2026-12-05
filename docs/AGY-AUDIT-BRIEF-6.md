@@ -6,7 +6,7 @@ candidate commit**, not the old v0.5.2 tag. Do not modify files or create tags.
 ## Project
 
 - Repository: `D:/github_softwares/pi-software-factory`
-- Candidate code commit: `e8fff622dd5b41e1d3e6104199ddddc7a788dd59`
+- Candidate code commit: `056683f6fb4cdc86470fdcc598bfa162a73774ad`
 - Candidate version: `0.5.3`
 - Prior frozen release: `v0.5.2` at `2feb30d5e71a20f29c7d7228ffc5163396699c9f`
 - Tests: 114/114 pass locally, 0 skipped
