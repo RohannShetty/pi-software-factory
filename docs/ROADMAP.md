@@ -1,9 +1,9 @@
 # Roadmap — after the AGY audits
 
-Status: **v0.5.2 is released and frozen.** See the [release evidence](EVIDENCE.md#15-released-v052)
-for the hosted Node matrix, public Git-tag install, and release asset.
-The Jev profiles are TypeSafe and OpenCode Go.
-Next: [full independent audit of the released tag](NEXT-PLAN.md#p0--full-independent-audit-of-v052).
+Status: **v0.5.2 is released and frozen.** Independent [audit #5](AGY-AUDIT-5-RESPONSE.md) returned **PASS**.
+See the [release evidence](EVIDENCE.md#15-released-v052) for the hosted Node matrix,
+public Git-tag install, and release asset. The Jev profiles are TypeSafe and OpenCode Go.
+Next: [decide whether v0.5.3 hardening is needed](NEXT-PLAN.md#p1--v053-decisions-from-the-audit).
 Do not start v0.6 fan-out until the metrics gate is met.
 
 The audits are in [AGY-AUDIT.md](AGY-AUDIT.md), [AGY-AUDIT-2.md](AGY-AUDIT-2.md),
@@ -31,8 +31,7 @@ and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The historical v0.5.2 plan is in
 
 ## What is still open
 
-- **Audit #5** — full, independent audit of the frozen tag. Audit #4's final PASS was only a focused recheck.
-- **Scope/tamper** — verify weakened assertions and monorepo/submodule edge cases in the audit.
+- **Scope/tamper** — decide whether to harden the monorepo and submodule evidence limits documented in audit #5.
 - **Read-only fan-out** — v0.6.0, only if metrics justify the coordination cost.
 
 ## Historical verdict (before v0.5.2)

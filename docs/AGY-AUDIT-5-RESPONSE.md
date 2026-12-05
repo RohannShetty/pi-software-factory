@@ -36,4 +36,4 @@ References are `path:line` at the frozen tag. “Accepted for v0.5.2” means th
 
 - No v0.5.3 blocker was reported. No code fix or new tag was made. If a hardening release is chosen, prioritize F1–F4. Keep Jev metadata-only unless a separate vision requirement is justified; treat opaque reports, unforced Windows contention, best-effort metrics, large Git rejection, partial typecheck, long handlers, and single-model warnings as known limits, not completed improvements.
 - **v0.6: NO-GO.** The real-ticket sample and agreed thresholds for wall time, retries, review defects, intervention and exploration cost are not established. Keep the single loop.
-- Hosted CI for this docs-only change is pending a push. The published v0.5.2 tag and asset are unchanged; npm remains unsupported.
+- Hosted CI passed on Node 22, 24, and 26 for [PR #1 head `492382a`](https://github.com/RohannShetty/pi-software-factory/actions/runs/47510636295) and [merge commit `1028668`](https://github.com/RohannShetty/pi-software-factory/actions/runs/47511983440). The published v0.5.2 tag and asset are unchanged; npm remains unsupported.
