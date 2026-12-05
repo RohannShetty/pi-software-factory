@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +11,15 @@ import {
   roleModel,
   saveProjectConfig,
 } from "../lib/config.js";
+
+const originalAgentDir = process.env.PI_CODING_AGENT_DIR;
+const isolatedAgentDir = mkdtempSync(join(tmpdir(), "factory-config-agent-"));
+process.env.PI_CODING_AGENT_DIR = isolatedAgentDir;
+after(() => {
+  if (originalAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+  else process.env.PI_CODING_AGENT_DIR = originalAgentDir;
+  rmSync(isolatedAgentDir, { recursive: true, force: true });
+});
 
 function temp() {
   return mkdtempSync(join(tmpdir(), "factory-config-"));

@@ -164,6 +164,11 @@ test('shell spellings with dot segments and globs are blocked', () => {
       'cat .factory/state*.json',
       'cat ~/.pi/agent/factory/secret',
       'cat @.factory/state.json',
+      'Get-Content ./audit-*/signing-key',
+      'Get-Content ./audit-secrets/[s]igning-key',
+      'Get-Content ./audit-secrets/signing-*.bak',
+      'rg . ./audit-secrets',
+      'Get-ChildItem ./audit-secrets',
       `cat ${pathToFileURL(join(cwd, '.factory', 'config.json')).href}`,
     ]) {
       assert.equal(shellTouchesProtected(command, cwd), true, command);

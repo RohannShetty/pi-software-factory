@@ -124,8 +124,11 @@ Keep `.factory/` out of commits unless you deliberately choose to share selected
 
 - Run a ticket from the repository root, with an initial commit. Git evidence is
   not reliable for a change spanning submodules or for a subdirectory-only run.
-- File/shell filters are trusted-local controls, not an OS sandbox. Keep secrets
-  out of the reviewed tree and do not run untrusted code with the factory.
+- File/shell filters are trusted-local controls, not an OS sandbox. Shell globs,
+  recursive shell search tools (`rg`, `grep`, `find`, `Get-ChildItem`), and
+  harness paths are rejected; use the `grep` and `read` tools instead.
+- Keep secrets out of the reviewed tree and do not run untrusted code with the
+  factory.
 - Jev receives browser metadata and notes, not image pixels.
 - Review/retro freshness uses file mtime with a two-second filesystem tolerance.
 - Metrics are best effort and do not yet measure exploration time or human

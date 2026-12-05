@@ -80,11 +80,10 @@ state file fails verification and blocks all transitions until `/factory reset`.
 direct edit fails verification.
 
 Illegal transitions throw. The `tool_call` hook blocks `edit` and `write` that
-violate the current stage, and blocks `bash` commands that touch
-`.factory/state.json` or `.factory/config.json`. Other shell writes are not fully
-mediated in v0.4; a
+violate the current stage, and blocks shell access to `.factory/` state, config,
+metrics, and secrets. Other shell writes to source are not stage-mediated; a
 determined agent could still edit source through `bash` during RED_TEST. This is
-documented as a known limitation and is the first v0.4.2 hardening item.
+a documented trusted-local limitation, not an OS sandbox.
 
 ## Why Jev
 
@@ -163,9 +162,9 @@ Matt's factory model names three brakes. v0.1 has all three:
 - **Automated checks**: the test command is run by the harness, not claimed by
   the agent.
 - **Automated review**: `code-review` skill plus a separate review artifact.
-- **Human review**: the human approves an `irreversible` spec and reads the
-  review before the ticket is marked done; `wide` requires the independent
-  reviewer.
+- **Human review**: an `irreversible` spec waits for human `/factory approve`;
+  `wide` requires the independent reviewer. Retro acceptance auto-advances to
+  DONE; tagging and release remain human actions.
 
 The loop is capped by `limits.maxFixAttempts`, `maxEnvFailures`,
 `maxInvalidRuns`, and `maxRecoveries`. Exhaustion moves the ticket to `BLOCKED`;
