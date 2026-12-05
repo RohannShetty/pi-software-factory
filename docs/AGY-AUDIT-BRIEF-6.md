@@ -6,10 +6,10 @@ candidate commit**, not the old v0.5.2 tag. Do not modify files or create tags.
 ## Project
 
 - Repository: `D:/github_softwares/pi-software-factory`
-- Candidate code commit: `d73f49b90a7f899a2aa9a6bde72a35642bfa6385`
+- Candidate code commit: `5bf32653646020d1f233512872b28c15aa84cda6`
 - Candidate version: `0.5.3`
 - Prior frozen release: `v0.5.2` at `2feb30d5e71a20f29c7d7228ffc5163396699c9f`
-- Tests: 112/112 pass locally, 0 skipped
+- Tests: 113/113 pass locally, 0 skipped
 - Typecheck: `tsc --noEmit` clean
 - No tag, release, or npm publish exists for 0.5.3.
 
@@ -17,7 +17,11 @@ candidate commit**, not the old v0.5.2 tag. Do not modify files or create tags.
 
 - Pi file-tool path normalization for `@`, `~/`, `file://`, Windows `/c/`, and
   `PI_CODING_AGENT_DIR`; `read` aliases and `grep` guarded.
-- Shell guard normalizes dot segments, double slashes, globs, `~`, and `file://`.
+- Shell guard normalizes dot segments, double slashes, globs, `~`, and `file://`;
+  custom secret paths are matched absolutely and relatively, including globs.
+- Directory `grep` is rejected when its path is the repository root, a protected
+  directory, or an ancestor of any protected file, including custom secret
+  backups.
 - Tracked diff excerpts and diff stats omit sensitive/protected paths.
 - Review/retro artifacts must be newer than the current stage entry; stale
   artifacts are archived on new ticket and replan.

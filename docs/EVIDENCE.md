@@ -308,10 +308,10 @@ this pre-release candidate.
 
 ## 16. v0.5.3 release candidate
 
-- Candidate commit: `dac51ab4b23a9422c3a3f029f3b3d755447f2c0c`.
+- Candidate commit: `5bf32653646020d1f233512872b28c15aa84cda6`.
 - Version: `0.5.3`; package/lock/README/RELEASING/CHANGELOG/issue template agree.
 - Local: `npm test` 113/113 pass, 0 skipped; `npm run typecheck` clean.
-- Hosted CI run `47558642097` passed on Node 22, 24, and 26 for the candidate
+- Hosted CI run `47559863328` passed on Node 22, 24, and 26 for the candidate
   commit.
 - Security/correctness: Pi path aliases, parent-directory grep, custom secret
   direct/parent/relative shell paths, tracked-diff redaction, artifact freshness,
