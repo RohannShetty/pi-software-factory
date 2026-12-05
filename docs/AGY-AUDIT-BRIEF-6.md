@@ -6,10 +6,10 @@ candidate commit**, not the old v0.5.2 tag. Do not modify files or create tags.
 ## Project
 
 - Repository: `D:/github_softwares/pi-software-factory`
-- Candidate code commit: `1f3ddb34107193388bf2ca8629f80d005aa1c710`
+- Candidate code commit: `5d3d60cf7d08d49a99e0965f189589a1ce2cadc3`
 - Candidate version: `0.5.3`
 - Prior frozen release: `v0.5.2` at `2feb30d5e71a20f29c7d7228ffc5163396699c9f`
-- Tests: 114/114 pass locally, 0 skipped
+- Tests: 115/115 pass locally, 0 skipped
 - Typecheck: `tsc --noEmit` clean
 - No tag, release, or npm publish exists for 0.5.3.
 

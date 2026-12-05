@@ -308,14 +308,16 @@ this pre-release candidate.
 
 ## 16. v0.5.3 release candidate
 
-- Candidate commit: `1f3ddb34107193388bf2ca8629f80d005aa1c710`.
+- Candidate commit: `5d3d60cf7d08d49a99e0965f189589a1ce2cadc3`.
 - Version: `0.5.3`; package/lock/README/RELEASING/CHANGELOG/issue template agree.
-- Local: `npm test` 114/114 pass, 0 skipped; `npm run typecheck` clean.
-- Hosted CI run `47568245271` passed on Node 22, 24, and 26 for the candidate
+- Local: `npm test` 115/115 pass, 0 skipped; `npm run typecheck` clean.
+- Hosted CI run `47569616269` passed on Node 22, 24, and 26 for the candidate
   commit.
 - Security/correctness: Pi path aliases, parent-directory grep, custom secret
   direct/parent/relative shell paths, tracked-diff redaction, artifact freshness,
   safe state read, and downstream evidence clearing have regression coverage.
+- Package: `npm pack --dry-run` reports `pi-software-factory-gated-0.5.3.tgz`,
+  119 files, 235.8 kB, shasum `cbd718adb2462b06293cebe0bdc8723bf3602571`.
 - UI: compact widget renders at widths 0/24/32/40/60/80/100; status/detail
   messages are filtered from model context; doctor/init/setup/update/settings no
   longer stack clipped widgets.
