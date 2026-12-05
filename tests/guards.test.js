@@ -175,6 +175,11 @@ test('shell spellings with dot segments and globs are blocked', () => {
       'Get-ChildItem ./audit-secrets',
       'dir -rec ./audit-secrets | Get-Content',
       'dir -Depth 2 ./audit-secrets | Get-Content',
+      'dir ./audit-secrets | Get-Content',
+      'dir -Path:./audit-secrets -File | Get-Content',
+      'dir -LiteralPath:./audit-secrets -File | Get-Content',
+      'dir -File | Get-Content',
+      'dir "./protected parent" | Get-Content',
       'dir -Recurse ./audit-secrets | Get-Content',
       'dir -r ./audit-secrets | Get-Content',
       'ls -Recurse ./audit-secrets',
@@ -188,6 +193,7 @@ test('shell spellings with dot segments and globs are blocked', () => {
     assert.equal(shellTouchesProtected('ls -Force .', cwd), false);
     assert.equal(shellTouchesProtected('ls -d .', cwd, 'bash'), false);
     assert.equal(shellTouchesProtected('ls -Filter README.md', cwd, 'powershell'), false);
+    assert.equal(shellTouchesProtected('ls -r ./protected-parent', cwd, 'bash'), false);
     assert.equal(shellTouchesProtected('echo find', cwd), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -207,8 +213,20 @@ test('relative and quoted harness paths are still blocked in shell hooks', async
     const verdict = await hooks.tool_call({ toolName: 'bash', input: { command: commandLine } }, ctx);
     assert.equal(verdict?.block, true, commandLine);
   }
+  for (const commandLine of [
+    'dir ./protected-parent | Get-Content',
+    'dir -Path:./protected-parent -File | Get-Content',
+    'dir -LiteralPath:./protected-parent -File | Get-Content',
+    'dir -File | Get-Content',
+    'dir "./protected parent" | Get-Content',
+  ]) {
+    const verdict = await hooks.tool_call({ toolName: 'powershell', input: { command: commandLine } }, ctx);
+    assert.equal(verdict?.block, true, commandLine);
+  }
   const allowed = await hooks.tool_call({ toolName: 'bash', input: { command: 'cat README.md' } }, ctx);
   assert.notEqual(allowed?.block, true, 'ordinary files stay readable');
+  const listAllowed = await hooks.tool_call({ toolName: 'bash', input: { command: 'ls -d .' } }, ctx);
+  assert.notEqual(listAllowed?.block, true, 'ls -d remains usable');
 });
 
 test('direct read of harness state, config, and secret is blocked', async t => {
