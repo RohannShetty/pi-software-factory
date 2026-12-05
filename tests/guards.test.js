@@ -182,6 +182,11 @@ test('shell spellings with dot segments and globs are blocked', () => {
       'dir "./protected parent" | Get-Content',
       'dir -Recurse ./audit-secrets | Get-Content',
       'dir -r ./audit-secrets | Get-Content',
+      'dir -s ./audit-secrets',
+      'dir -de 2 ./audit-secrets',
+      '& "dir" ./audit-secrets | Get-Content',
+      'Microsoft.PowerShell.Management\\Get-ChildItem ./audit-secrets | Get-Content',
+      'if ($true) { dir ./audit-secrets | Get-Content }',
       'ls -Recurse ./audit-secrets',
       'ls -R ./audit-secrets',
       'find .',
@@ -214,6 +219,8 @@ test('relative and quoted harness paths are still blocked in shell hooks', async
     assert.equal(verdict?.block, true, commandLine);
   }
   for (const commandLine of [
+    'ls -s ./protected-parent',
+    'dir -de 2 ./protected-parent',
     'dir ./protected-parent | Get-Content',
     'dir -Path:./protected-parent -File | Get-Content',
     'dir -LiteralPath:./protected-parent -File | Get-Content',
