@@ -425,12 +425,13 @@ Run /factory reset.`);
   if (params.action === "record_review") {
     if (state.stage !== "REVIEW") return text(`record_review requires REVIEW, current stage is ${state.stage}.`);
     const verdict = validateReviewArtifact(params.path || ".factory/review.md", cwd) as any;
+    const reviewPath = verdict.path || params.path || ".factory/review.md";
+    const freshness = artifactFreshnessError(reviewPath, state, "REVIEW", cwd);
+    if (freshness) return artifactError(freshness);
     if (verdict.verdict === "FAIL") return reject(verdict.reason);
     if (!verdict.ok) {
       return artifactError(`${verdict.reason}\nWrite a standards/spec review with \`Verdict: PASS\` to .factory/review.md first.`);
     }
-    const freshness = artifactFreshnessError(verdict.path, state, "REVIEW", cwd);
-    if (freshness) return artifactError(freshness);
 
     const stale = verifiedDiffProblem(state, cwd, state.evidence.verifyFingerprint);
     if (stale) return reject(stale);

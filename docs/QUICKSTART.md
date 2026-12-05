@@ -29,7 +29,7 @@ unpublished. You can also extract the tarball from a GitHub Release and install
 that folder. Use only one registration.
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.5.2
+pi install git:github.com/RohannShetty/pi-software-factory@v0.5.3
 ```
 
 ## 3. Run setup once

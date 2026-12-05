@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJiti } from 'jiti';
@@ -250,6 +250,25 @@ test('a repeated FAIL review exhausts the recovery budget into BLOCKED', async t
     assert.equal(state.evidence.greenTest, null);
     assert.equal(state.evidence.recoveryAttempts.length, n);
   }
+});
+
+
+test('a stale FAIL review is rejected before it consumes a recovery attempt', async t => {
+  const cwd = project(t);
+  const state = createState('stale fail review');
+  state.stage = 'REVIEW';
+  state.history = [{ stage: 'REVIEW', at: '2000-01-01T00:00:00.000Z' }];
+  state.evidence.greenTest = { status: 'passed' };
+  writeState(cwd, state);
+  failReview(cwd);
+  utimesSync(join(cwd, '.factory', 'review.md'), new Date(0), new Date(0));
+  const reply = await executeFactoryState({ action: 'record_review', path: '.factory/review.md' }, contextFor(cwd));
+  const after = readState(cwd);
+  assert.equal(after.stage, 'REVIEW');
+  assert.equal(after.evidence.greenTest.status, 'passed');
+  assert.equal(after.evidence.recoveryAttempts, undefined);
+  assert.equal(after.evidence.artifactErrors.length, 1);
+  assert.match(reply.content[0].text, /predates/);
 });
 
 test('a malformed FAIL review stays retryable in REVIEW and keeps green evidence', async t => {

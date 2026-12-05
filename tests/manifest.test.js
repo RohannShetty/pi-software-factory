@@ -20,6 +20,8 @@ test("the operator manual and release metadata describe the same package", () =>
   assert.equal(lock.version, manifest.version);
   assert.equal(lock.packages[""].version, manifest.version);
   assert.ok(changelog.includes(`## [${manifest.version}]`));
+  const quickstart = readFileSync(join(root, "docs", "QUICKSTART.md"), "utf8");
+  assert.ok(quickstart.includes(`pi-software-factory@v${manifest.version}`));
   assert.ok(readme.includes(`pi install git:github.com/RohannShetty/pi-software-factory@v${manifest.version}`));
   for (const section of ["Install", "Quick start", "Commands", "Configuration", "How it works", "Module map", "Troubleshooting"]) {
     assert.ok(readme.includes(`## ${section}\n`) || readme.includes(`## ${section}\r\n`), section);
