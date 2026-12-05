@@ -107,13 +107,14 @@ test("doctor and settings commands resolve", async () => {
 
   const commands = {};
   const widgets = {};
+  const sent = [];
   const pi = {
     registerCommand: (name, options) => {
       commands[name] = options;
     },
     registerTool: () => {},
     on: () => {},
-    sendUserMessage: () => {},
+    sendUserMessage: (message) => sent.push(message),
   };
   mod.default(pi);
 
@@ -142,9 +143,9 @@ test("doctor and settings commands resolve", async () => {
 
   try {
     await commands.factory.handler("doctor", ctx);
-    assert.ok(widgets["factory-doctor"], "doctor writes a widget");
-    assert.match(widgets["factory-doctor"].join("\n"), /package:/);
-    assert.match(widgets["factory-doctor"].join("\n"), /ego:/);
+    assert.match(sent.join("\n"), /package:/);
+    assert.match(sent.join("\n"), /ego:/);
+    assert.equal(widgets["factory-doctor"], undefined, "doctor stays out of the widget");
 
     let selects = 0;
     ctx.ui.select = async () => (selects++ === 0 ? "Jev gate: on" : "Close");

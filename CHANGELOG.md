@@ -1,13 +1,33 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.3] - 2026-12-05
 
-- Security/correctness hardening: Pi-compatible path normalization (`@`, `~/`,
-  `file://`, `/c/`, `PI_CODING_AGENT_DIR`), normalized shell guards, tracked-diff
-  redaction, stale review/retro rejection, safe state reads, and downstream
-  evidence clearing on recovery/replan.
-- Widget follow-up: compact pipeline, reachable integrity state, transcript
-  detail for `/factory status`, and tested width/ANSI handling.
+Security/correctness hardening and the compact status card.
+
+### Security
+
+- Normalize Pi file-tool paths (`@`, `~/`, `file://`, Windows `/c/`, and
+  `PI_CODING_AGENT_DIR`) before protected-path checks; guard `read` aliases and
+  `grep`.
+- Normalize shell spellings (dot segments, double slashes, globs, `~`, `file://`)
+  before blocking harness state, config, and signing secrets.
+- Omit sensitive tracked diffs from Jev/reviewer excerpts and stat summaries.
+- Do not create a signing secret while merely reading state.
+
+### Correctness
+
+- Reject review/retro artifacts older than the current stage attempt; archive
+  stale artifacts on new ticket and replan.
+- Use `safeReadState` in the tool instead of throwing on corrupt state.
+- Clear downstream verification/review/browser evidence on recovery and replan.
+- Isolate test signing secrets from the real Pi home.
+
+### UI
+
+- Compact three/four-line themed status card with a narrow-width pipeline,
+  reachable integrity card, transcript detail for `/factory status`, and no
+  secondary widget clipping.
+- Filter factory detail messages out of LLM context.
 
 ## [0.5.2] - 2026-12-03
 

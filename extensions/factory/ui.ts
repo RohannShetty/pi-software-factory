@@ -191,8 +191,7 @@ export async function settingsMenu(ctx: ExtensionContext) {
     }
 
     if (choice === "Show effective config") {
-      const lines = JSON.stringify(config, null, 2).split("\n");
-      ctx.ui.setWidget("factory-settings", lines);
+      ctx.ui.notify(JSON.stringify(config, null, 2), "info");
       ctx.ui.notify(`Config: ${configPaths(ctx.cwd).project}`, "info");
       continue;
     }
@@ -208,11 +207,11 @@ export async function settingsMenu(ctx: ExtensionContext) {
 
 export async function setupWizard(ctx: ExtensionContext) {
   const lines = doctorLines(ctx);
-  ctx.ui.setWidget("factory-setup", lines);
   if (!ctx.hasUI) {
     ctx.ui.notify(lines.join("\n"), "info");
     return;
   }
+  ctx.ui.notify(lines[0] || "Factory setup", "info");
   const choice = await ctx.ui.select("Factory setup", [
     "Show checks",
     "Initialize project docs",
@@ -221,7 +220,11 @@ export async function setupWizard(ctx: ExtensionContext) {
     "Open settings",
     "Close",
   ]);
-  if (!choice || choice === "Close" || choice === "Show checks") return;
+  if (!choice || choice === "Close") return;
+  if (choice === "Show checks") {
+    ctx.ui.notify(lines.join("\n"), "info");
+    return;
+  }
   if (choice === "Initialize project docs") {
     const result = initProject(ctx.cwd);
     ctx.ui.notify(
@@ -251,9 +254,11 @@ export async function updateVendoredSkills(ctx: ExtensionContext, tail: string) 
   const script = fileURLToPath(new URL("../../scripts/update-vendor.mjs", import.meta.url));
   const result = await runProgram(process.execPath, apply ? [script, "--apply"] : [script], ctx.cwd, 180000);
   const output = `${result.stdout}${result.stderr}`.trim();
-  ctx.ui.setWidget("factory-update", output.split("\n"));
   ctx.ui.notify(
-    result.exitCode === 0 ? "Vendored skills are current." : result.exitCode === 2 ? "Update available." : "Update check failed.",
+    [
+      result.exitCode === 0 ? "Vendored skills are current." : result.exitCode === 2 ? "Update available." : "Update check failed.",
+      ...output.split("\n").slice(-4),
+    ].join("\n"),
     result.exitCode === 0 ? "info" : "warning",
   );
 }

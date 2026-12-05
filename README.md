@@ -16,7 +16,7 @@ You need [Pi](https://pi.dev/), Node.js **22.19 or later**, Git, and the test ru
 **Pinned release:**
 
 ```bash
-pi install git:github.com/RohannShetty/pi-software-factory@v0.5.2
+pi install git:github.com/RohannShetty/pi-software-factory@v0.5.3
 ```
 
 Add `-l` to install for the current project only. Start Pi from the **target repository**, not from the package checkout. Use one registration: a global install and a project-local copy can register `factory_state` twice.
@@ -127,7 +127,8 @@ Keep `.factory/` out of commits unless you deliberately choose to share selected
 | [`extensions/factory/index.ts`](extensions/factory/index.ts) | Registers the `/factory` command, `factory_state`, and the tool/context hooks. |
 | [`extensions/factory/actions.ts`](extensions/factory/actions.ts) | Commands, human confirmations, and follow-up ticket files. |
 | [`extensions/factory/state-tool.ts`](extensions/factory/state-tool.ts) | Stage actions: set the spec, run tests, verify, review, recover, and record retro. |
-| [`extensions/factory/ui.ts`](extensions/factory/ui.ts) | Setup, settings, roles, status widget, and doctor. |
+| [`extensions/factory/ui.ts`](extensions/factory/ui.ts) | Setup, settings, roles, and doctor. |
+| [`extensions/factory/widget.ts`](extensions/factory/widget.ts) | Compact themed factory status card with RPC fallback. |
 | [`lib/state.js`](lib/state.js), [`lib/atomic-write.js`](lib/atomic-write.js) | Signed state, stage transitions, budgets, and atomic writes. |
 | [`lib/gates.js`](lib/gates.js), [`lib/git-helpers.js`](lib/git-helpers.js), [`lib/shell.js`](lib/shell.js) | Tool and artifact checks, Git diffs and fingerprints, command execution, and logs. |
 | [`lib/jev.js`](lib/jev.js), [`lib/jev-gates.js`](lib/jev-gates.js), [`lib/review.js`](lib/review.js), [`lib/ego.js`](lib/ego.js) | Typed judge client and policy, independent reviewer, and browser discovery. |

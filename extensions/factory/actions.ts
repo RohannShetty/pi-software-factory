@@ -21,6 +21,7 @@ import {
 } from "../../lib/state.js";
 import { relativeToCwd } from "../../lib/gates.js";
 import { doctorLines, pickRoleLoop, settingsMenu, setupWizard, syncUi, updateVendoredSkills } from "./ui.js";
+import { clearFactoryWidget } from "./widget.js";
 
 function parseFactoryArgs(args: string) {
   const trimmed = String(args || "").trim();
@@ -237,7 +238,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     }
     resetState(ctx.cwd);
     ctx.ui.setStatus("factory", undefined);
-    syncUi(ctx, null);
+    clearFactoryWidget(ctx);
     ctx.ui.notify("Factory reset.", "info");
     return { action: "handled" as const };
   }
@@ -296,12 +297,11 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
       "",
       "Next: fill GLOSSARY.md and docs/factory/PROJECT.md with the project's real terms and seams.",
     ];
-    ctx.ui.setWidget("factory-init", lines);
     ctx.ui.notify(result.created.length ? `Created ${result.created.length} project doc(s).` : "Project docs already exist.", "info");
     if (ctx.hasUI && !tail.includes("--quick")) {
       return { action: "transform" as const, text: buildInitPrompt(result) };
     }
-    return { action: "handled" as const };
+    return { action: "detail" as const, text: lines.join("\n") };
   }
 
   if (sub === "settings") {
@@ -316,9 +316,8 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
 
   if (sub === "doctor") {
     const lines = doctorLines(ctx);
-    ctx.ui.setWidget("factory-doctor", lines);
     ctx.ui.notify(lines[0] || "Factory doctor", "info");
-    return { action: "handled" as const };
+    return { action: "detail" as const, text: lines.join("\n") };
   }
 
   if (sub === "roles") {

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const jiti = createJiti(import.meta.url);
-const { FactoryWidget, factoryWidgetLines, setFactoryWidget } = await jiti.import(
+const { FactoryWidget, clearFactoryWidget, factoryWidgetLines, setFactoryWidget } = await jiti.import(
   "../extensions/factory/widget.ts",
 );
 const { handleFactoryCommand } = await jiti.import("../extensions/factory/actions.ts");
@@ -51,8 +51,9 @@ test("widget renders within display width, including ANSI and wide glyphs", () =
     state({ ticket: { id: "漢字🔥-T-widget" } }),
     ansiTheme,
   );
-  for (const width of [24, 32, 60, 100]) {
+  for (const width of [0, 24, 32, 60, 100]) {
     const lines = widget.render(width);
+    if (width === 0) { assert.deepEqual(lines, []); continue; }
     for (const line of lines) {
       assert.ok(visibleWidth(line) <= width, `${visibleWidth(line)} > ${width}: ${JSON.stringify(line)}`);
     }
@@ -79,6 +80,14 @@ test("idle and tampered states stay short and explicit", () => {
   assert.match(tampered[2], /factory reset/);
 });
 
+test("narrow widget keeps the active late stage visible", () => {
+  const lines = new FactoryWidget(state(), ansiTheme).render(40);
+  assert.match(lines[1], /REVIEW/);
+  assert.ok(lines[1].includes("✓"));
+  assert.ok(lines[1].includes("●"));
+  for (const line of lines) assert.ok(visibleWidth(line) <= 40);
+});
+
 test("RPC gets text lines, TUI gets a component factory, headless stays empty", () => {
   const calls = [];
   const rpc = { mode: "rpc", ui: { setWidget: (_key, content) => calls.push(content) } };
@@ -90,6 +99,15 @@ test("RPC gets text lines, TUI gets a component factory, headless stays empty", 
   assert.equal(typeof calls[1], "function");
   const component = calls[1]({}, ansiTheme);
   assert.ok(Array.isArray(component.render(80)));
+  const before = component.render(80);
+  component.invalidate();
+  assert.deepEqual(component.render(80), before);
+
+  const idle = { mode: "rpc", ui: { setWidget: (_key, content) => calls.push(content) } };
+  setFactoryWidget(idle, null);
+  assert.match(calls[2].join("\n"), /idle/);
+  clearFactoryWidget(idle);
+  assert.equal(calls[3], undefined);
 
   const print = { mode: "print", hasUI: false, ui: { setWidget: () => assert.fail("headless wrote a widget") } };
   setFactoryWidget(print, state());

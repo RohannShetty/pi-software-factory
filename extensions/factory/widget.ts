@@ -54,7 +54,7 @@ function nextLabel(state: FactoryState): string {
   if (stage === "RED_TEST") return "prove the test fails";
   if (stage === "FIX") return "fix the source";
   if (stage === "VERIFY") return needsBrowser(state) ? "record browser evidence" : "record verification";
-  if (stage === "REVIEW") return "get an independent review";
+  if (stage === "REVIEW") return state.spec?.risk === "contained" ? "write .factory/review.md" : "write review + wait for independent check";
   if (stage === "RETRO") return "write the retro";
   if (stage === "DONE") return "inspect the diff";
   if (stage === "BLOCKED") return "/factory replan";
@@ -80,11 +80,22 @@ function blockedStage(state: FactoryState): string {
   return previous?.stage && STAGES.includes(previous.stage) ? previous.stage : "FIX";
 }
 
-function pipelineSegments(state: FactoryState, theme: StyleTheme): string {
+function compactPipeline(state: FactoryState, theme: StyleTheme): string {
   const stage = state.stage || "TRIAGE";
   const blocked = stage === "BLOCKED";
   const activeStage = blocked ? blockedStage(state) : stage;
   const activeIndex = STAGES.indexOf(activeStage);
+  const marks = STAGES.map((_, index) => index < activeIndex ? "✓" : index === activeIndex ? (blocked ? "!" : "●") : "·").join("");
+  const label = blocked ? `BLOCKED at ${STAGE_LABELS[activeStage]}` : STAGE_LABELS[stage] || stage;
+  return `${theme.fg("dim", marks)}  ${stageStyle(theme, blocked ? "BLOCKED" : stage, true, false)(label)}`;
+}
+
+function pipelineSegments(state: FactoryState, theme: StyleTheme, width = Infinity): string {
+  const stage = state.stage || "TRIAGE";
+  const blocked = stage === "BLOCKED";
+  const activeStage = blocked ? blockedStage(state) : stage;
+  const activeIndex = STAGES.indexOf(activeStage);
+  if (width < 74) return compactPipeline(state, theme);
   const segments: string[] = [];
 
   for (let index = 0; index < STAGES.length; index += 1) {
@@ -136,7 +147,7 @@ function evidenceSegments(state: FactoryState, theme: StyleTheme): string {
   return segments.join("");
 }
 
-function buildWidgetLines(state: FactoryState | null, theme: StyleTheme): string[] {
+function buildWidgetLines(state: FactoryState | null, theme: StyleTheme, width = Infinity): string[] {
   if (!state) {
     return [
       `${theme.fg("dim", "◇ FACTORY")}${theme.fg("muted", "  idle")}`,
@@ -175,11 +186,13 @@ function buildWidgetLines(state: FactoryState | null, theme: StyleTheme): string
 
   const lines = [
     header,
-    pipelineSegments(state, theme),
+    pipelineSegments(state, theme, width),
     `${theme.fg("dim", "next  ")}${theme.fg("muted", safe(nextLabel(state)))}`,
   ];
 
-  if (["VERIFY", "REVIEW", "RETRO", "DONE", "BLOCKED"].includes(stage)) {
+  if (["VERIFY", "REVIEW", "RETRO", "DONE", "BLOCKED"].includes(stage) ||
+      (stage === "SPEC" && risk === "irreversible") ||
+      (stage === "FIX" && (state.evidence?.fixAttempts?.length || 0) > 0)) {
     lines.push(evidenceSegments(state, theme));
   }
   return lines;
@@ -190,12 +203,12 @@ export function factoryWidgetLines(state: FactoryState | null): string[] {
 }
 
 export class FactoryWidget implements Component {
-  private readonly state: FactoryState;
+  private readonly state: FactoryState | null;
   private readonly theme: Theme;
   private cachedWidth: number | undefined;
   private cachedLines: string[] = [];
 
-  constructor(state: FactoryState, theme: Theme) {
+  constructor(state: FactoryState | null, theme: Theme) {
     this.state = state;
     this.theme = theme;
   }
@@ -206,10 +219,11 @@ export class FactoryWidget implements Component {
   }
 
   render(width: number): readonly string[] {
-    const safeWidth = Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1;
+    if (!Number.isFinite(width) || width <= 0) return [];
+    const safeWidth = Math.max(1, Math.floor(width));
     if (safeWidth === this.cachedWidth) return this.cachedLines;
     this.cachedWidth = safeWidth;
-    this.cachedLines = buildWidgetLines(this.state, this.theme).map((line) =>
+    this.cachedLines = buildWidgetLines(this.state, this.theme, safeWidth).map((line) =>
       truncateToWidth(line, safeWidth, "…"),
     );
     return this.cachedLines;
@@ -221,13 +235,16 @@ export function setFactoryWidget(
   state: FactoryState | null,
 ) {
   if (!ctx?.ui?.setWidget || ctx.hasUI === false || ctx.mode === "print" || ctx.mode === "json") return;
-  if (!state) {
-    ctx.ui.setWidget("factory", undefined);
-    return;
-  }
   if (ctx.mode === "tui") {
     ctx.ui.setWidget("factory", (_tui, theme) => new FactoryWidget(state, theme));
   } else {
     ctx.ui.setWidget("factory", factoryWidgetLines(state));
   }
+}
+
+export function clearFactoryWidget(
+  ctx: Pick<ExtensionContext, "ui"> & Partial<Pick<ExtensionContext, "mode" | "hasUI">>,
+) {
+  if (!ctx?.ui?.setWidget || ctx.hasUI === false || ctx.mode === "print" || ctx.mode === "json") return;
+  ctx.ui.setWidget("factory", undefined);
 }

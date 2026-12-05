@@ -6,7 +6,7 @@ import { buildContextMessage } from "../../lib/prompt.js";
 import { safeReadState } from "../../lib/state.js";
 import { handleFactoryCommand } from "./actions.js";
 import { executeFactoryState } from "./state-tool.js";
-import { setFactoryWidget } from "./widget.js";
+import { clearFactoryWidget, setFactoryWidget } from "./widget.js";
 
 export default function factoryExtension(pi: ExtensionAPI) {
   pi.registerCommand("factory", {
@@ -104,6 +104,12 @@ export default function factoryExtension(pi: ExtensionAPI) {
     },
   });
 
+  pi.on("context", async (event) => {
+    event.messages = event.messages.filter(
+      (message) => !(message.role === "custom" && message.customType === "factory-detail"),
+    );
+  });
+
   pi.on("tool_call", async (event, ctx) => {
     if (isToolCallEventType("bash", event) || isToolCallEventType("powershell", event)) {
       const command = String((event.input as any)?.command || "");
@@ -183,7 +189,8 @@ export default function factoryExtension(pi: ExtensionAPI) {
     const loaded = safeReadState(ctx.cwd);
     if (loaded.error) {
       ctx.ui.setStatus("factory", "factory: state error");
-      setFactoryWidget(ctx, null);
+      if (loaded.state?.tampered) setFactoryWidget(ctx, loaded.state);
+      else clearFactoryWidget(ctx);
       ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
       return;
     }

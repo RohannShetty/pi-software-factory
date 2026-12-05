@@ -1,10 +1,9 @@
 # Roadmap — after the AGY audits
 
-Status: **v0.5.2 is released and frozen.** Independent [audit #5](AGY-AUDIT-5-RESPONSE.md) returned **PASS**.
-See the [release evidence](EVIDENCE.md#15-released-v052) for the hosted Node matrix,
-public Git-tag install, and release asset. The Jev profiles are TypeSafe and OpenCode Go.
-Next: [decide whether v0.5.3 hardening is needed](NEXT-PLAN.md#p1--v053-decisions-from-the-audit).
-Do not start v0.6 fan-out until the metrics gate is met.
+Status: **v0.5.3 release candidate.** The v0.5.2 tag remains frozen. This candidate
+closes the audit #5 security/correctness findings and the widget/UI P1 findings;
+a full release audit is the remaining gate. Do not start v0.6 fan-out until the
+metrics gate is met.
 
 The audits are in [AGY-AUDIT.md](AGY-AUDIT.md), [AGY-AUDIT-2.md](AGY-AUDIT-2.md),
 and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The historical v0.5.2 plan is in
