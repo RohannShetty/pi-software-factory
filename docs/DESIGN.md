@@ -153,8 +153,8 @@ Vendored skills are copies, not a live dependency. `/factory update` compares th
 vendored commit with upstream; `/factory update --apply` clones, copies the
 selected directories, and rewrites `VENDORED.json`.
 
-Package updates depend on install type: local path means `git pull`, git/npm
-means `pi update --extensions`. An exact npm pin does not move.
+Package updates depend on install type: local path means `git pull`, Git tag means
+`pi update --extensions`. npm is unpublished; do not use an npm install command.
 
 ## Brakes
 
@@ -163,8 +163,9 @@ Matt's factory model names three brakes. v0.1 has all three:
 - **Automated checks**: the test command is run by the harness, not claimed by
   the agent.
 - **Automated review**: `code-review` skill plus a separate review artifact.
-- **Human review**: the human approves the spec and reads the review before the
-  ticket is marked done.
+- **Human review**: the human approves an `irreversible` spec and reads the
+  review before the ticket is marked done; `wide` requires the independent
+  reviewer.
 
 The loop is capped by `limits.maxFixAttempts`, `maxEnvFailures`,
 `maxInvalidRuns`, and `maxRecoveries`. Exhaustion moves the ticket to `BLOCKED`;
@@ -178,29 +179,23 @@ The loop is capped by `limits.maxFixAttempts`, `maxEnvFailures`,
 | Agent writes `.factory/state.json` directly | `edit`/`write` and `bash` blocked; HMAC check rejects any edit that gets through |
 | Agent forges a DONE state | Signature fails; all transitions blocked until reset |
 | Test passes before the fix | `run_test` rejects it; stage stays RED_TEST |
-| Agent deletes the test to go green | Review gate should catch it; v0.2 adds a diff check |
-| Jev down or unconfigured | Gate records `skipped`; deterministic checks still apply |
+| Agent deletes the test to go green | Review gate plus diff tamper check |
+| Jev down or unconfigured | `contained` records `skipped`; `wide`/`irreversible` fail closed |
 | ego-browser missing | Verification reports the missing dependency; no false pass |
 | Agent claims done without evidence | State machine has no path to DONE without artifacts |
 
-## Acceptance criteria for v0.4.0
+## Acceptance criteria
 
-1. `npm test` passes 44 unit and integration tests.
-2. The extension loads through Pi's jiti loader and registers the command, tool,
-   and hooks.
-3. A full loop on the sandbox bug reaches DONE using only the tool, with no LLM.
-4. A live Jev call from the TypeSafe profile returns a typed answer.
-5. A live Pi RPC run on the sandbox reached DONE with 7 `factory_state` calls, a
-   signed state file, a structured `Verdict: PASS` review, and a recorded retro,
-   using `opencode-go/deepseek-v4.1-flash` in 119 seconds.
-6. ego(lite) opened the sandbox, captured a 10,496-byte PNG, and the gate accepted
-   it; a text file renamed to `.png` was rejected.
-7. The sandbox's own tests fail before the fix and pass after it.
-8. The package manifest lists the extension, prompts, and 21 skills, and every
-   vendored skill is unmodified.
-9. `/factory doctor`, `/factory settings`, and `/factory setup` resolve without
-   throwing in a mock UI.
-10. `/factory update --check` compares the vendored commit with upstream.
+The current release gate is:
+
+1. `npm test` passes with no unexplained skips.
+2. `npm run typecheck` is clean.
+3. `npm pack --dry-run` includes the extension, widget, libs, skills, and docs.
+4. Hosted CI passes on the supported Node versions.
+5. A clean install and the contained/wide failure paths are exercised before a
+   tag is created.
+
+Historical acceptance notes are not current release evidence.
 
 ## Roadmap after the AGY audit
 

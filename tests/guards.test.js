@@ -2,7 +2,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createJiti } from 'jiti';
 import { checkEditAllowed, isProtectedPath, normalizeToolPath, shellTouchesProtected } from '../lib/gates.js';
@@ -108,10 +108,11 @@ test('protected global paths are denied in FIX and in each shell hook', async ()
 
 test('the resolved FACTORY_SECRET_FILE is denied in edit and both shell hooks', async t => {
   const ctx = fixture(t);
-  for (const filePath of [SECRET_FILE, SECRET_FILE.replace(/\\/g, '/')]) {
+  const relativeSecret = relative(ctx.cwd, SECRET_FILE).split('\\').join('/');
+  for (const filePath of [SECRET_FILE, SECRET_FILE.replace(/\\/g, '/'), relativeSecret]) {
     assert.equal(checkEditAllowed({ stage: 'FIX' }, filePath, ctx.cwd).allow, false, `edit ${filePath}`);
   }
-  for (const spelling of [SECRET_FILE, SECRET_FILE.replace(/\\/g, '/'), `"${SECRET_FILE.replace(/\\/g, '/')}"`]) {
+  for (const spelling of [SECRET_FILE, SECRET_FILE.replace(/\\/g, '/'), `"${SECRET_FILE.replace(/\\/g, '/')}"`, relativeSecret]) {
     for (const toolName of ['bash', 'powershell']) {
       const verdict = await hooks.tool_call({ toolName, input: { command: `Get-Content ${spelling}` } }, ctx);
       assert.equal(verdict?.block, true, `${toolName} ${spelling}`);
@@ -145,6 +146,8 @@ test('Pi-style path spellings cannot bypass protected paths', async t => {
   }
   const grepSource = await hooks.tool_call({ toolName: 'grep', input: { path: join(ctx.cwd, 'src') } }, ctx);
   assert.notEqual(grepSource?.block, true, 'source-directory grep stays available');
+  const customParent = await hooks.tool_call({ toolName: 'grep', input: { path: dirname(SECRET_FILE) } }, ctx);
+  assert.equal(customParent?.block, true, 'custom-secret parent directory is blocked');
 });
 
 test('shell spellings with dot segments and globs are blocked', () => {
