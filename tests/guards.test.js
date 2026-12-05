@@ -5,7 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createJiti } from 'jiti';
-import { checkEditAllowed, isProtectedPath, normalizeToolPath, shellTouchesProtected } from '../lib/gates.js';
+import { checkEditAllowed, isProtectedPath, normalizeToolPath, searchTouchesProtected, shellTouchesProtected } from '../lib/gates.js';
 import { createState, readState, statePath, writeState } from '../lib/state.js';
 
 // A custom signing-secret location must be protected, not only the default one.
@@ -148,6 +148,12 @@ test('Pi-style path spellings cannot bypass protected paths', async t => {
   assert.notEqual(grepSource?.block, true, 'source-directory grep stays available');
   const customParent = await hooks.tool_call({ toolName: 'grep', input: { path: dirname(SECRET_FILE) } }, ctx);
   assert.equal(customParent?.block, true, 'custom-secret parent directory is blocked');
+  assert.equal(searchTouchesProtected(`${SECRET_FILE}.bak`, ctx.cwd), true, 'custom secret backup is blocked');
+  assert.equal(searchTouchesProtected(`${SECRET_FILE}.tmp`, ctx.cwd), true, 'custom secret temp is blocked');
+  if (process.platform === 'win32') {
+    const driveRoot = /^([A-Za-z]):/.exec(ctx.cwd)?.[1] + ':' + String.fromCharCode(92);
+    assert.equal(searchTouchesProtected(driveRoot, ctx.cwd), true, 'drive root cannot search protected ancestors');
+  }
 });
 
 test('shell spellings with dot segments and globs are blocked', () => {
