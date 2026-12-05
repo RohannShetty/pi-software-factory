@@ -1,5 +1,7 @@
 # AGY audit #3 — response and v0.5.2 plan
 
+**Superseded by v0.5.2.** This is the historical response; see [release evidence](EVIDENCE.md#15-released-v052).
+
 Status: **v0.5.1 is not release-ready.** The mechanical loop works, but the
 independent audit confirmed three live deadlocks/bypasses and two broken runtime
 integrations. This document is the accept/reject table and the next-release plan.

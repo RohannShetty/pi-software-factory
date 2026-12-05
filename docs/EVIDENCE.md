@@ -261,7 +261,7 @@ Observed results (the live harness ran the two independent calls concurrently):
 {"profile":"opencode-go","model":"jev-1.13-free","hasKey":true,"ok":true,"httpStatus":200,"choice":"yes","confidence":1,"noul":0.99}
 ```
 
-## 14. Audited release candidate `b70e097`
+## 14. Audited pre-release candidate `b70e097`
 
 Three independent Windows checkouts with isolated home and Pi directories ran
 `npm ci`, `npm test`, `npm run typecheck`, `npm pack --dry-run`, and
@@ -284,5 +284,24 @@ command. `/factory doctor` returned `state: none`, `jev: MISSING (profile auto)`
 and `constraints: 0/30`. This is the pre-tag install proof.
 
 See [AGY-AUDIT-4-RESPONSE.md](AGY-AUDIT-4-RESPONSE.md) for the initial FAIL,
-the fix and independent high-blocker PASS. Hosted CI and the public install
-are verified in release order; these local results do not substitute for them.
+the fix and independent high-blocker PASS. The 99 tests above apply only to
+this pre-release candidate.
+
+## 15. Released v0.5.2
+
+- `git ls-remote origin refs/tags/v0.5.2 'refs/tags/v0.5.2^{}'` returned
+  annotated tag `09e8acb3da684516ffc601739067c886cb097a5f` and peeled commit
+  `2feb30d5e71a20f29c7d7228ffc5163396699c9f`.
+- `gh run view 47090012824 --json jobs` confirmed [CI](https://github.com/RohannShetty/pi-software-factory/actions/runs/47090012824)
+  passed on Node 22, 24, and 26 at that commit, including `npm run typecheck`.
+  The CI test log reports 100 tests, 100 passed, 0 failed, 0 skipped.
+- [Release run 47090206307](https://github.com/RohannShetty/pi-software-factory/actions/runs/47090206307)
+  succeeded. `gh release view v0.5.2` confirmed the [public release](https://github.com/RohannShetty/pi-software-factory/releases/tag/v0.5.2)
+  is neither a draft nor a prerelease. The downloaded asset
+  `pi-software-factory-gated-0.5.2.tgz` matched the GitHub asset digest:
+  `sha256:3ae18c21b47b2a37177cfb13472f9387cb56a227115c114d73771794c0bdac70`.
+- In a new Pi agent directory and empty project, Pi 1.8.0 accepted
+  `pi install git:github.com/RohannShetty/pi-software-factory@v0.5.2`.
+  `pi list` showed one package, `git rev-parse HEAD` in the installed checkout
+  returned the peeled tag commit, and Pi RPC `get_commands` returned one `factory`
+  command. This proves the Git-tag install, not a tarball install.
