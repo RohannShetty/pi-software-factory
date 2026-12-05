@@ -115,7 +115,7 @@ export default function factoryExtension(pi: ExtensionAPI) {
   pi.on("tool_call", async (event, ctx) => {
     if (isToolCallEventType("bash", event) || isToolCallEventType("powershell", event)) {
       const command = String((event.input as any)?.command || "");
-      if (shellTouchesProtected(command, ctx.cwd)) {
+      if (shellTouchesProtected(command, ctx.cwd, event.toolName)) {
         return {
           block: true,
           reason:

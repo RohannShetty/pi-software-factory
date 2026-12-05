@@ -186,6 +186,8 @@ test('shell spellings with dot segments and globs are blocked', () => {
     }
     assert.equal(shellTouchesProtected('cat README.md', cwd), false);
     assert.equal(shellTouchesProtected('ls -Force .', cwd), false);
+    assert.equal(shellTouchesProtected('ls -d .', cwd, 'bash'), false);
+    assert.equal(shellTouchesProtected('ls -Filter README.md', cwd, 'powershell'), false);
     assert.equal(shellTouchesProtected('echo find', cwd), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
