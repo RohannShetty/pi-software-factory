@@ -6,7 +6,7 @@ candidate commit**, not the old v0.5.2 tag. Do not modify files or create tags.
 ## Project
 
 - Repository: `D:/github_softwares/pi-software-factory`
-- Candidate code commit: `5bf32653646020d1f233512872b28c15aa84cda6`
+- Candidate code commit: `e69da0b8d31b6d279d4c2f8e9611c6b4c33962d8`
 - Candidate version: `0.5.3`
 - Prior frozen release: `v0.5.2` at `2feb30d5e71a20f29c7d7228ffc5163396699c9f`
 - Tests: 113/113 pass locally, 0 skipped
@@ -18,7 +18,8 @@ candidate commit**, not the old v0.5.2 tag. Do not modify files or create tags.
 - Pi file-tool path normalization for `@`, `~/`, `file://`, Windows `/c/`, and
   `PI_CODING_AGENT_DIR`; `read` aliases and `grep` guarded.
 - Shell guard normalizes dot segments, double slashes, globs, `~`, and `file://`;
-  custom secret paths are matched absolutely and relatively, including globs.
+  custom secret paths are matched absolutely and relatively. Shell glob syntax
+  and recursive shell search tools are rejected outright.
 - Directory `grep` is rejected when its path is the repository root, a protected
   directory, or an ancestor of any protected file, including custom secret
   backups.
