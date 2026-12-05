@@ -1,8 +1,8 @@
 # Next plan — post-v0.5.2 review and release discipline
 
-Status snapshot: **v0.5.2 is released and frozen. Audit #5 returned PASS.**
-The reconciled release record is on `main`. v0.5.3 hardening is optional, and
-v0.6 remains on hold until the metrics gate is met.
+Status snapshot: **v0.5.3 is the active release candidate.** The v0.5.2 tag
+remains frozen. Audit #6 is the remaining gate; v0.6 remains on hold until the
+metrics gate is met. See [ROADMAP.md](ROADMAP.md) for the current state.
 
 Verify the current state before acting; do not trust this snapshot blindly.
 

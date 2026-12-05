@@ -96,12 +96,13 @@ uses it at two gates:
    acceptance criterion?
 2. **Review**: does the review report a blocking defect?
 
-If Jev is unavailable, the gate records `skipped` and falls back to the
-deterministic checks. It never silently passes. The client supports the project
-stack: TypeSafe (Pi `typesafe`, `jev-latest`) and OpenCode Go (Pi `opencode-go`,
-OpenCode's System One endpoint, `jev-1.13-free`). `opencode-zen` is a legacy
-alias. A corrected Vercel endpoint remains code-only for explicit use; it is not
-auto-detected or shown in the menu.
+If Jev is unavailable, a `contained` ticket records `skipped` and falls back to
+the deterministic checks. `wide` and `irreversible` tickets fail closed. It never
+silently passes a required gate. The client supports the project stack: TypeSafe
+(Pi `typesafe`, `jev-latest`) and OpenCode Go (Pi `opencode-go`, OpenCode's System
+One endpoint, `jev-1.13-free`). `opencode-zen` is a legacy alias. A corrected
+Vercel endpoint remains code-only for explicit use; it is not auto-detected or
+shown in the menu.
 
 ## Why ego(lite)
 
@@ -165,9 +166,9 @@ Matt's factory model names three brakes. v0.1 has all three:
 - **Human review**: the human approves the spec and reads the review before the
   ticket is marked done.
 
-The loop is capped in spirit by `limits.maxFixAttempts` (config), though v0.1
-does not yet hard-stop repeated failures. v0.2 should enforce it and escalate to
-a human.
+The loop is capped by `limits.maxFixAttempts`, `maxEnvFailures`,
+`maxInvalidRuns`, and `maxRecoveries`. Exhaustion moves the ticket to `BLOCKED`;
+`/factory replan` is the human recovery path.
 
 ## Failure modes
 

@@ -8,13 +8,15 @@ machine, and vendored procedures. Keep changes boring and testable.
 ```bash
 git clone https://github.com/RohannShetty/pi-software-factory.git
 cd pi-software-factory
+npm ci
 npm test
+npm run typecheck
 ```
 
-Node 22.19 or newer. Pi 1.7.0 is the current target. The extension-load and
-live-loop tests use the locally installed Pi at
-`~/.pi/agent/install/releases/1.7.0`; they skip when that host is absent, so CI
-still runs the pure unit tests.
+Node 22.19 or newer. Pi 1.7.0 is the locked development target. Tests import
+the locked Pi packages and use mocked `ExtensionAPI`/temporary fixtures; they do
+not read the user's real Pi installation or signing secret. A real Pi RPC loop is
+an extra release check, not a prerequisite for `npm test`.
 
 ## What to test
 

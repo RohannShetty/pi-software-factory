@@ -138,6 +138,13 @@ test('Pi-style path spellings cannot bypass protected paths', async t => {
     assert.equal(grep?.block, true, `grep ${spelling}`);
   }
   assert.equal(normalizeToolPath('@.factory/state.json', ctx.cwd), join(ctx.cwd, '.factory', 'state.json'));
+
+  for (const searchPath of [ctx.cwd, join(ctx.cwd, '.factory'), join(ctx.cwd, '.factory', 'tickets')]) {
+    const grep = await hooks.tool_call({ toolName: 'grep', input: { path: searchPath } }, ctx);
+    assert.equal(grep?.block, true, `grep ${searchPath}`);
+  }
+  const grepSource = await hooks.tool_call({ toolName: 'grep', input: { path: join(ctx.cwd, 'src') } }, ctx);
+  assert.notEqual(grepSource?.block, true, 'source-directory grep stays available');
 });
 
 test('shell spellings with dot segments and globs are blocked', () => {
@@ -152,7 +159,7 @@ test('shell spellings with dot segments and globs are blocked', () => {
     ]) {
       assert.equal(shellTouchesProtected(command, cwd), true, command);
     }
-    assert.equal(shellTouchesProtected('cat .factory/review.md', cwd), false);
+    assert.equal(shellTouchesProtected('cat README.md', cwd), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -171,8 +178,8 @@ test('relative and quoted harness paths are still blocked in shell hooks', async
     const verdict = await hooks.tool_call({ toolName: 'bash', input: { command: commandLine } }, ctx);
     assert.equal(verdict?.block, true, commandLine);
   }
-  const allowed = await hooks.tool_call({ toolName: 'bash', input: { command: 'cat .factory/review.md' } }, ctx);
-  assert.notEqual(allowed?.block, true, 'ordinary artifacts stay readable');
+  const allowed = await hooks.tool_call({ toolName: 'bash', input: { command: 'cat README.md' } }, ctx);
+  assert.notEqual(allowed?.block, true, 'ordinary files stay readable');
 });
 
 test('direct read of harness state, config, and secret is blocked', async t => {

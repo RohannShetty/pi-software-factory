@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { checkEditAllowed, isProtectedPath, shellTouchesProtected } from "../../lib/gates.js";
+import { checkEditAllowed, isProtectedPath, searchTouchesProtected, shellTouchesProtected } from "../../lib/gates.js";
 import { buildContextMessage } from "../../lib/prompt.js";
 import { safeReadState } from "../../lib/state.js";
 import { handleFactoryCommand } from "./actions.js";
@@ -105,9 +105,11 @@ export default function factoryExtension(pi: ExtensionAPI) {
   });
 
   pi.on("context", async (event) => {
-    event.messages = event.messages.filter(
-      (message) => !(message.role === "custom" && message.customType === "factory-detail"),
-    );
+    return {
+      messages: event.messages.filter(
+        (message) => !(message.role === "custom" && message.customType === "factory-detail"),
+      ),
+    };
   });
 
   pi.on("tool_call", async (event, ctx) => {
@@ -137,11 +139,11 @@ export default function factoryExtension(pi: ExtensionAPI) {
     if ((event as any).toolName === "grep") {
       const input = event.input as any;
       const grepPath = input?.path ?? input?.file_path ?? input?.filePath;
-      if (typeof grepPath === "string" && isProtectedPath(grepPath, ctx.cwd)) {
+      if (searchTouchesProtected(typeof grepPath === "string" ? grepPath : ctx.cwd, ctx.cwd)) {
         return {
           block: true,
           reason:
-            "Factory gate: do not grep harness state, config, or the HMAC secret.",
+            "Factory gate: do not grep harness state, config, or the HMAC secret. Search a specific source directory instead.",
         };
       }
       return;

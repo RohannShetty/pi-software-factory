@@ -153,3 +153,23 @@ test("status detail goes to the transcript, not the factory widget slot", async 
   assert.match(result.text, /Factory/);
   assert.equal(widgetCalls.length, 0);
 });
+
+test("factory detail messages are removed from model context", async () => {
+  const index = await jiti.import("../extensions/factory/index.ts");
+  const hooks = {};
+  index.default({
+    registerCommand() {},
+    registerTool() {},
+    on(name, handler) { hooks[name] = handler; },
+    sendUserMessage() {},
+    sendMessage() {},
+  });
+  const filtered = await hooks.context({
+    messages: [
+      { role: "custom", customType: "factory-detail", content: "detail", display: true, timestamp: 1 },
+      { role: "user", content: "keep", timestamp: 2 },
+    ],
+  });
+  assert.equal(filtered.messages.length, 1);
+  assert.equal(filtered.messages[0].role, "user");
+});

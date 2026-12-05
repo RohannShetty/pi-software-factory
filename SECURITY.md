@@ -24,7 +24,8 @@ Known limits are documented in [docs/AUDIT.md](docs/AUDIT.md):
 
 - shell commands can still write source files outside the edit gate;
 - the HMAC key is local;
-- review is same-session unless you run an independent reviewer.
+- `wide` and `irreversible` tickets require a fresh-process independent reviewer;
+  `contained` tickets use the same-session review artifact.
 
 ## Secrets
 

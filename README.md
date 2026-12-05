@@ -120,6 +120,17 @@ The independent reviewer gets the spec, test evidence, and bounded diff via stdi
 
 Keep `.factory/` out of commits unless you deliberately choose to share selected evidence. Do not edit the signed state or signing key. An integrity error calls for operator inspection and an interactive reset, not a new signature from the agent.
 
+### Operating limits
+
+- Run a ticket from the repository root, with an initial commit. Git evidence is
+  not reliable for a change spanning submodules or for a subdirectory-only run.
+- File/shell filters are trusted-local controls, not an OS sandbox. Keep secrets
+  out of the reviewed tree and do not run untrusted code with the factory.
+- Jev receives browser metadata and notes, not image pixels.
+- Review/retro freshness uses file mtime with a two-second filesystem tolerance.
+- Metrics are best effort and do not yet measure exploration time or human
+  interventions; v0.6 fan-out remains gated on better data.
+
 ## Module map
 
 | Module | Responsibility |
