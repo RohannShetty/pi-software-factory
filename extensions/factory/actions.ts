@@ -42,7 +42,7 @@ async function startTicket(args: string, ctx: ExtensionContext): Promise<{ ok: t
       state.ticket.description = state.ticket.description || "";
       state = writeState(cwd, state);
       ctx.ui.notify(`Resuming ${state.ticket.id} at TRIAGE.`, "info");
-      ctx.ui.setWidget("factory", summary(state).split("\n"));
+      syncUi(ctx, state);
       return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd), cwd) };
     }
     ctx.ui.notify(
@@ -67,7 +67,7 @@ async function startTicket(args: string, ctx: ExtensionContext): Promise<{ ok: t
   state = writeState(cwd, state);
   ctx.ui.setStatus("factory", `factory: ${state.stage}`);
   ctx.ui.notify(`Started ${state.ticket.id}: ${state.ticket.title}`, "info");
-  ctx.ui.setWidget("factory", summary(state).split("\n"));
+  syncUi(ctx, state);
   return { ok: true, text: buildKickoffPrompt(state, loadConfigFor(cwd), cwd) };
 }
 
@@ -211,10 +211,9 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
       return { action: "handled" as const };
     }
     const body = summary(loaded.state);
-    ctx.ui.setWidget("factory", body.split("\n"));
     ctx.ui.setStatus?.("factory", loaded.state ? `factory: ${loaded.state.stage}` : undefined);
     ctx.ui.notify(loaded.state ? `Factory: ${loaded.state.stage}` : "Factory: no active ticket", "info");
-    return { action: "handled" as const };
+    return { action: "detail" as const, text: body };
   }
 
   if (sub === "reset") {
@@ -234,7 +233,7 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     }
     resetState(ctx.cwd);
     ctx.ui.setStatus("factory", undefined);
-    ctx.ui.setWidget("factory", []);
+    syncUi(ctx, null);
     ctx.ui.notify("Factory reset.", "info");
     return { action: "handled" as const };
   }
@@ -281,7 +280,6 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
         ? `ego-browser: available (${ego.command})`
         : `ego-browser: ${ego.reason}`,
     ];
-    ctx.ui.setWidget("factory", lines);
     ctx.ui.notify(ego.available ? "Verification prompt ready." : ego.reason, ego.available ? "info" : "warning");
     return { action: "transform" as const, text: lines.join("\n") };
   }
@@ -348,7 +346,6 @@ export async function handleFactoryCommand(text: string, ctx: ExtensionContext) 
     "",
     "Gates: SPEC -> RED_TEST -> FIX -> VERIFY -> REVIEW -> RETRO -> DONE",
   ];
-  ctx.ui.setWidget("factory", help);
   ctx.ui.notify("Factory commands ready.", "info");
-  return { action: "handled" as const };
+  return { action: "detail" as const, text: help.join("\n") };
 }

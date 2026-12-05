@@ -6,13 +6,14 @@ import { docsStatus, initProject } from "../../lib/init.js";
 import { activeConstraints, CONSTRAINT_LIMIT } from "../../lib/constraints.js";
 import { resolveJevConfig } from "../../lib/jev.js";
 import { packageInfo, vendoredInfo } from "../../lib/package.js";
-import { safeReadState, summary } from "../../lib/state.js";
+import { safeReadState } from "../../lib/state.js";
 import { runProgram } from "../../lib/shell.js";
+import { setFactoryWidget } from "./widget.js";
 
 /** Keep the status line and widget in step with the persisted state. */
 export function syncUi(ctx: ExtensionContext, state: any) {
   ctx.ui?.setStatus?.("factory", state ? `factory: ${state.stage}` : undefined);
-  ctx.ui?.setWidget?.("factory", state ? summary(state).split("\n") : []);
+  setFactoryWidget(ctx, state);
 }
 
 export function availableModelIds(ctx: ExtensionContext) {

@@ -3,9 +3,10 @@ import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { checkEditAllowed, isProtectedPath, shellTouchesProtected } from "../../lib/gates.js";
 import { buildContextMessage } from "../../lib/prompt.js";
-import { safeReadState, summary } from "../../lib/state.js";
+import { safeReadState } from "../../lib/state.js";
 import { handleFactoryCommand } from "./actions.js";
 import { executeFactoryState } from "./state-tool.js";
+import { setFactoryWidget } from "./widget.js";
 
 export default function factoryExtension(pi: ExtensionAPI) {
   pi.registerCommand("factory", {
@@ -34,6 +35,14 @@ export default function factoryExtension(pi: ExtensionAPI) {
     },
     handler: async (args, ctx) => {
       const result = await handleFactoryCommand(`/factory ${args}`, ctx);
+      if (result.action === "detail") {
+        if (typeof (pi as any).sendMessage === "function") {
+          pi.sendMessage({ customType: "factory-detail", content: result.text, display: true });
+        } else {
+          pi.sendUserMessage(result.text);
+        }
+        return;
+      }
       if (result.action !== "transform") return;
       if (ctx.isIdle()) {
         pi.sendUserMessage(result.text);
@@ -161,12 +170,11 @@ export default function factoryExtension(pi: ExtensionAPI) {
     const loaded = safeReadState(ctx.cwd);
     if (loaded.error) {
       ctx.ui.setStatus("factory", "factory: state error");
+      setFactoryWidget(ctx, null);
       ctx.ui.notify(`Factory state error: ${loaded.error}. Run /factory reset.`, "error");
       return;
     }
-    if (loaded.state) {
-      ctx.ui.setStatus("factory", `factory: ${loaded.state.stage}`);
-      ctx.ui.setWidget("factory", summary(loaded.state).split("\n"));
-    }
+    ctx.ui.setStatus("factory", loaded.state ? `factory: ${loaded.state.stage}` : undefined);
+    setFactoryWidget(ctx, loaded.state ?? null);
   });
 }
