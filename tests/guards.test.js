@@ -2,10 +2,11 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createJiti } from 'jiti';
 import { checkEditAllowed, isProtectedPath, normalizeToolPath, searchTouchesProtected, shellTouchesProtected } from '../lib/gates.js';
+import { secretPath } from '../lib/state.js';
 import { createState, readState, statePath, writeState } from '../lib/state.js';
 
 // A custom signing-secret location must be protected, not only the default one.
@@ -169,11 +170,18 @@ test('shell spellings with dot segments and globs are blocked', () => {
       'Get-Content ./audit-secrets/signing-*.bak',
       'rg . ./audit-secrets',
       'Get-ChildItem ./audit-secrets',
+      'dir -Recurse ./audit-secrets | Get-Content',
+      'dir -r ./audit-secrets | Get-Content',
+      'ls -Recurse ./audit-secrets',
+      'ls -R ./audit-secrets',
+      'find .',
       `cat ${pathToFileURL(join(cwd, '.factory', 'config.json')).href}`,
     ]) {
       assert.equal(shellTouchesProtected(command, cwd), true, command);
     }
     assert.equal(shellTouchesProtected('cat README.md', cwd), false);
+    assert.equal(shellTouchesProtected('ls -Force .', cwd), false);
+    assert.equal(shellTouchesProtected('echo find', cwd), false);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -208,4 +216,15 @@ test('direct read of harness state, config, and secret is blocked', async t => {
   }
   const ordinary = await hooks.tool_call({ toolName: 'read', input: { path: join(ctx.cwd, 'src', 'app.js') } }, ctx);
   assert.notEqual(ordinary?.block, true, 'ordinary reads keep working');
+});
+
+test('a relative FACTORY_SECRET_FILE resolves to one absolute path', () => {
+  const original = process.env.FACTORY_SECRET_FILE;
+  process.env.FACTORY_SECRET_FILE = 'audit-secrets/signing-key';
+  try {
+    assert.equal(secretPath(), resolve('audit-secrets/signing-key'));
+  } finally {
+    if (original === undefined) delete process.env.FACTORY_SECRET_FILE;
+    else process.env.FACTORY_SECRET_FILE = original;
+  }
 });
