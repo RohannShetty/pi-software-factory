@@ -308,17 +308,35 @@ this pre-release candidate.
 
 ## 16. v0.5.3 release candidate
 
-- Candidate commit: `5d3d60cf7d08d49a99e0965f189589a1ce2cadc3`.
-- Version: `0.5.3`; package/lock/README/RELEASING/CHANGELOG/issue template agree.
+- Candidate code commit: `5d3d60cf7d08d49a99e0965f189589a1ce2cadc3`; audited
+  documentation HEAD `63f188faa10435daf7ab635ebc41ea3dc930e069`.
+- Version: `0.5.3`; package/lock/README/QUICKSTART/RELEASING/CHANGELOG/issue
+  template agree.
 - Local: `npm test` 115/115 pass, 0 skipped; `npm run typecheck` clean.
-- Hosted CI run `47569616269` passed on Node 22, 24, and 26 for the candidate
-  commit.
+- Hosted CI runs `47569616269` (code) and `47569714956` (docs HEAD) passed on
+  Node 22, 24, and 26.
 - Security/correctness: Pi path aliases, parent-directory grep, custom secret
   direct/parent/relative shell paths, tracked-diff redaction, artifact freshness,
-  safe state read, and downstream evidence clearing have regression coverage.
-- Package: `npm pack --dry-run` reports `pi-software-factory-gated-0.5.3.tgz`,
-  119 files, 235.8 kB, shasum `cbd718adb2462b06293cebe0bdc8723bf3602571`.
+  stale-FAIL review ordering, safe state read, and downstream evidence clearing
+  have regression coverage.
+- Package: 119 files, 695.7 kB unpacked. The repository-local CRLF pack was
+  235,923 bytes; the published asset is the LF-normalized 234,243-byte archive
+  with SHA-256 `6f824c0171c2170b161a2c3299f8c605970b4736020a727d5863719ebf8f572c`.
 - UI: compact widget renders at widths 0/24/32/40/60/80/100; status/detail
   messages are filtered from model context; doctor/init/setup/update/settings no
   longer stack clipped widgets.
-- The v0.5.2 tag remains unchanged. No v0.5.3 tag or npm publish exists yet.
+- The v0.5.2 tag remains unchanged. No npm publish exists.
+
+## 17. v0.5.3 released
+
+- Annotated tag `v0.5.3`: object `96a46a46c02cd1617b914a9eccac87fbf1c5c338`,
+  peeled commit `63f188faa10435daf7ab635ebc41ea3dc930e069`.
+- GitHub release: `https://github.com/RohannShetty/pi-software-factory/releases/tag/v0.5.3`.
+- Asset `pi-software-factory-gated-0.5.3.tgz` (ID `838294916`), 234,243 bytes;
+  GitHub asset digest and an independent download both report
+  `sha256:6f824c0171c2170b161a2c3299f8c605970b4736020a727d5863719ebf8f572c`.
+- Independent read-only release review returned PASS at `63f188f`; it verified
+  the stale-FAIL freshness ordering, Quickstart pin, exact-HEAD CI, 119-file
+  package, widget matrix, state invariants, and documentation limits.
+- Install channel: `pi install git:github.com/RohannShetty/pi-software-factory@v0.5.3`
+  or the release tarball. npm publishing remains unsupported.
