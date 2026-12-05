@@ -1,6 +1,8 @@
 
 # AGY audit #3 — v0.5.1 and the next release
 
+**Superseded by v0.5.2.** This is the historical audit; see [release evidence](EVIDENCE.md#15-released-v052).
+
 - Auditor: `agy` 1.5.22
 - Model: `gemini-4-hydrogen-xhigh` (maximum reasoning)
 - Agent: `thermo-nuclear-code-quality-review-subagent`

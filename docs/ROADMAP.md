@@ -1,13 +1,13 @@
 # Roadmap — after the AGY audits
 
-Status: **v0.5.1 is audited but not release-ready.** AGY audit #3 confirmed a
-VERIFY/REVIEW deadlock, agent-callable reset and risk downgrade, Node 26
-zero-test evasion, disabled-judge bypass, and a wrong optional Vercel path.
-The Jev stack is corrected on `main`: TypeSafe + OpenCode Go.
-Next: **v0.5.2a/b**, then metrics before **v0.6.0** read-only fan-out.
+Status: **v0.5.2 is released and frozen.** See the [release evidence](EVIDENCE.md#15-released-v052)
+for the hosted Node matrix, public Git-tag install, and release asset.
+The Jev profiles are TypeSafe and OpenCode Go.
+Next: [full independent audit of the released tag](NEXT-PLAN.md#p0--full-independent-audit-of-v052).
+Do not start v0.6 fan-out until the metrics gate is met.
 
 The audits are in [AGY-AUDIT.md](AGY-AUDIT.md), [AGY-AUDIT-2.md](AGY-AUDIT-2.md),
-and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The response and next-release plan is
+and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The historical v0.5.2 plan is in
 [AGY-AUDIT-3-RESPONSE.md](AGY-AUDIT-3-RESPONSE.md). The current action plan is
 [NEXT-PLAN.md](NEXT-PLAN.md); the Pi build prompt is
 [V0.5.2-BUILD-PROMPT.md](V0.5.2-BUILD-PROMPT.md); its current snapshot is
@@ -25,21 +25,17 @@ and [AGY-AUDIT-3.md](AGY-AUDIT-3.md). The response and next-release plan is
 | H1: git untracked/rename/unborn/staged gaps | **Partly fixed**: `--no-renames`, `--relative`, staged fallback, untracked test scan, rename order. Pre-existing dirty edits re-edited during a ticket remain a known gap. |
 | H2: test output false positives/negatives | **Fixed in v0.4.0a**: exact `# tests 0`, Mocha/RSpec/Jest/Deno/unittest patterns, pytest 2/4, all-skipped, more masked commands. |
 | H3: unbounded timeout/env failure loop | **Fixed in v0.4.0a**: `run_test` ignores per-call timeout, `envFailures` capped at 3. |
-| H4: `Type.Union` schema, unpinned deps, no tsc | **Partly fixed**: action/risk schemas are `Type.Unsafe` string enums and the file is decomposed. `tsc --noEmit` is still pending. |
-| H5: secret path, hidden npm failure, skill conflicts | **Partly fixed**: secret path blocked, `continue-on-error` removed, README fixed. Skill text updates deferred. |
+| H4: `Type.Union` schema, unpinned deps, no tsc | **Fixed for v0.5.2 scope**: action/risk schemas are string enums, the extension is decomposed, dependencies are locked, and `npm run typecheck` passes in CI. Full `checkJs` is out of scope. |
+| H5: secret path, hidden npm failure, skill conflicts | The secret-path filter is trusted-local, not a sandbox. npm is not a supported channel. `factory-fix` and `factory-review` document the independent reviewer. |
 | M1/M2: UI guards, DONE prompt leak, atomic writes, TimeoutError | **Fixed**: DONE no longer injected, state/config writes are unique-tmp atomic, stage validation after HMAC, TimeoutError handled. |
 
 ## What is still open
 
-- **`tsc --noEmit`** — the split modules typecheck under jiti's runtime, but the
-  package still lacks a compile-time gate.
-- **Scope/tamper** — weakened assertions and monorepo/submodule edge cases.
-- **Skill text** — `factory-fix`/`factory-review` still describe the old
-  same-turn review; update after the independent gate has a live metric.
+- **Audit #5** — full, independent audit of the frozen tag. Audit #4's final PASS was only a focused recheck.
+- **Scope/tamper** — verify weakened assertions and monorepo/submodule edge cases in the audit.
 - **Read-only fan-out** — v0.6.0, only if metrics justify the coordination cost.
 
-
-## Verdict
+## Historical verdict (before v0.5.2)
 
 AGY is right about the important things:
 

@@ -1,7 +1,5 @@
 # Changelog
 
-## [Unreleased]
-
 ## [0.5.2] - 2026-12-03
 
 Release hardening from AGY audits #3 and #4. The npm package remains unpublished;

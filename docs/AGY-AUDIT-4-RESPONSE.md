@@ -84,3 +84,11 @@ All other initial findings are fixed or scoped as above.
 
 The audit gate has no open critical/high findings. Final clean checkout, live
 loop, isolated install, and hosted CI checks still precede tagging.
+
+## Post-release verification
+
+The historical pre-tag checks above are complete. `v0.5.2` was released at
+`2feb30d5e71a20f29c7d7228ffc5163396699c9f`. Hosted CI, the Release workflow,
+and an isolated public Git-tag install passed; see [release evidence](EVIDENCE.md#15-released-v052).
+Audit #4's PASS remains a focused high-blocker recheck. The full audit of the
+tag is tracked in [NEXT-PLAN.md](NEXT-PLAN.md).
